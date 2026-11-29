@@ -139,8 +139,14 @@ jobs:
       # ⑧ Release + Latest 徽标（--target 传完整 SHA，禁止短号）
       # 正文来源依次尝试：仓内 scripts/release-notes.mjs -> CHANGELOG.md 版本节。
       # 两者都不足 80 字符视为空壳，退回 gh --generate-notes，绝不发布空正文。
+      #
+      # 刻意**不**受 ⑤ 幂等门控：npm 上已有该版本 ≠ GitHub Release 已存在。
+      # 版本可能是手工 publish / 别的通道发出去的，此时 Release 仍缺失；若这里也跟
+      # exists 一起跳过，就永远没有机会补建（实测事故：0.8.0-rc.1..rc.6 与 0.8.0
+      # 七个版本都在 npm，却一个 Release 都没有，Latest 徽标还停在旧正式版）。
+      # 步骤内部本身幂等（`gh release view || gh release create`），重复跑是空操作。
       - name: GitHub Release
-        if: steps.guard.outputs.exists == 'false' && (github.event_name == 'push' || inputs.dry_run == false)
+        if: github.event_name == 'push' || inputs.dry_run == false
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -180,6 +186,6 @@ jobs:
             echo "|---|---|"
             echo "| 包 | ${PKG_NAME:-?} |"
             echo "| 版本 | ${VERSION:-?} |"
-            echo "| 已存在跳过 | ${{ steps.guard.outputs.exists }} |"
+            echo "| 已存在跳过（publish/dist-tag） | ${{ steps.guard.outputs.exists }} |"
             echo "| 线标签 | ${{ steps.disttag.outputs.synced || '-' }} |"
           } >> "$GITHUB_STEP_SUMMARY"
