@@ -563,7 +563,7 @@ function takeoverReadout(ctx: Context): { routes: string[] | null; piAi: PiAiSec
     TAKEOVER_NAMESPACE_CANDIDATES,
   )?.value
   const piAi = readSectionOf<PiAiSection>(descriptors, PI_AI_NAMESPACE)?.value
-  return { routes: takeoverRoutesOf(section), piAi }
+  return { routes: takeoverRoutesOf(section, piAi), piAi }
 }
 
 /**

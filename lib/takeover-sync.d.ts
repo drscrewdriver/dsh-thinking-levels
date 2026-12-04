@@ -142,16 +142,38 @@ export declare function takeoverPatch(section: {
     enabled: boolean;
 } | undefined;
 /**
- * The routes the openai-completions transport currently takes over: pure
- * manual membership (`enabled && route ∈ providers`). The capability card's
- * per-route takeover checkbox is the single per-route truth and dispatch uses
- * the same set, so this gating reads exactly what the transport serves.
+ * Whether the transport can actually SERVE a route: it lives only on the
+ * provider-level data plane, so a profile without a provider-level `baseURL`
+ * is unresolvable by the transport (`providerResolverOf` returns undefined).
+ * Byte-equivalent port of dsh-llm-openai-completions' `isTransportServable`
+ * (same-origin port; both repos' unit tests lock the semantics). Matters for
+ * pi-ai builtin catalog routes (`opencode` / `opencode-go` — endpoint on each
+ * catalog model, none at provider level) and third-party `registerAdapter`
+ * routes (`our-free-model` / `workbuddy` / `trae` — profiles in their own
+ * settings namespaces, never in the llm-pi-ai data plane).
+ * @param profile - the live llm-pi-ai provider profile slice.
+ * @returns true when the transport has the provider-level address it needs.
+ */
+export declare function isTransportServable(profile: unknown): boolean;
+/**
+ * The routes the openai-completions transport currently takes over:
+ * `enabled && route ∈ providers`, gated by servability — a route whose
+ * llm-pi-ai provider profile lacks a provider-level `baseURL` is NOT taken
+ * over (pi-ai serves it natively / its own adapter serves it). The capability
+ * card's per-route takeover checkbox is the single per-route truth and
+ * dispatch uses the same set, so this gating reads exactly what the
+ * transport serves.
  * @param section - the live llm-openai-completions section, if composed.
- * @returns the taken-over route ids, `[]` when the transport is disabled, or
- *   `null` when the transport is not composed (namespace absent — every route
- *   keeps pi-ai's native reasoning semantics).
+ * @param piAi - the live llm-pi-ai section, when available, for the
+ *   servability filter (a route with no provider-level baseURL is dropped).
+ *   FAIL-CLOSED: without the data plane servability cannot be verified, so
+ *   nothing is taken over (`[]`) and pi-ai keeps serving every route.
+ * @returns the taken-over route ids, `[]` when the transport is disabled or
+ *   the data plane is unavailable, or `null` when the transport is not
+ *   composed (namespace absent — every route keeps pi-ai's native reasoning
+ *   semantics).
  */
 export declare function takeoverRoutesOf(section: {
     enabled?: unknown;
     providers?: unknown;
-} | undefined): string[] | null;
+} | undefined, piAi?: PiAiSection): string[] | null;

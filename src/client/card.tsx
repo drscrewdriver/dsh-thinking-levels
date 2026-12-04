@@ -346,13 +346,25 @@ function developerRoleDisabledOf(profile: unknown): boolean {
 }
 
 /**
- * Whether the transport currently takes this route over: its master switch on
- * AND the route in its manual providers list. Pure membership — the checkbox
- * is the single per-route truth, so dispatch uses the same set.
+ * Whether the transport currently takes this route over: its master switch on,
+ * the route in its manual providers list, AND servable — the route's llm-pi-ai
+ * provider profile must carry a provider-level `baseURL`, mirroring the
+ * transport-side `isTransportServable` judgment (pi-ai builtin catalog routes
+ * and third-party `registerAdapter` routes are NOT servable here). FAIL-CLOSED:
+ * without the providers table servability cannot be verified → not taken over.
  */
-function takeoverActiveOf(section: { enabled?: unknown; providers?: unknown }, providerId: string): boolean {
+function takeoverActiveOf(
+  section: { enabled?: unknown; providers?: unknown },
+  providerId: string,
+  providers?: Record<string, unknown>,
+): boolean {
   if (section.enabled !== true) return false
-  return Array.isArray(section.providers) && (section.providers as unknown[]).includes(providerId)
+  if (!Array.isArray(section.providers) || !(section.providers as unknown[]).includes(providerId)) return false
+  if (providers === undefined) return false // fail-closed: no data plane, no takeover
+  const profile = providers[providerId]
+  return typeof profile === 'object' && profile !== null
+    && typeof (profile as { baseURL?: unknown }).baseURL === 'string'
+    && ((profile as { baseURL: string }).baseURL).length > 0
 }
 
 /**
@@ -1233,7 +1245,7 @@ function ModelCapabilities(props: {
                 >
                   <input
                     type="checkbox"
-                    checked={takeoverActiveOf(viewOc, providerId)}
+                    checked={takeoverActiveOf(viewOc, providerId, viewProviders)}
                     disabled={readonly || busy || !ocWritable}
                     onChange={(event) => toggleTakeover(providerId, event.currentTarget.checked)}
                   />
@@ -1355,13 +1367,13 @@ function ModelCapabilities(props: {
                               {(['video', 'audio', 'pdf'] as const).map(modality => (
                                 <label
                                   key={modality}
-                                  style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '12px', color: takeoverActiveOf(viewOc, entry.providerId) ? undefined : 'var(--dsw-alias-label-disabled, var(--dsw-alias-label-caption))' }}
+                                  style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '12px', color: takeoverActiveOf(viewOc, entry.providerId, viewProviders) ? undefined : 'var(--dsw-alias-label-disabled, var(--dsw-alias-label-caption))' }}
                                   title={t('card.capabilities.mediaHint')}
                                 >
                                   <input
                                     type="checkbox"
                                     checked={modelExtrasOf(entry.providerId, entry.modelId).includes(modality)}
-                                    disabled={readonly || busy || !ocWritable || !takeoverActiveOf(viewOc, entry.providerId)}
+                                    disabled={readonly || busy || !ocWritable || !takeoverActiveOf(viewOc, entry.providerId, viewProviders)}
                                     onChange={(event) => toggleModelModality(entry.providerId, entry.modelId, modality, event.currentTarget.checked)}
                                   />
                                   <span>{t(`card.capabilities.${modality}`)}</span>

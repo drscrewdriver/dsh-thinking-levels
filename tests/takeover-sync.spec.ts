@@ -3,6 +3,7 @@ import {
   declaresThinking,
   identifyTakeoverProviders,
   isCustomOpenAiGateway,
+  isTransportServable,
   takeoverPatch,
   takeoverRoutesOf,
   withOfficialCompatFixes,
@@ -205,26 +206,85 @@ describe('takeoverPatch — the mirror write', () => {
   })
 })
 
-describe('takeoverRoutesOf (pure manual membership — the checkbox is the truth)', () => {
-  it('returns exactly the manual providers list', () => {
-    expect(takeoverRoutesOf({ enabled: true, providers: ['local35b', 'manual-route'] }))
+describe('takeoverRoutesOf (manual membership gated by servability — the checkbox is the truth)', () => {
+  const piAiServable = {
+    providers: {
+      local35b: { api: 'openai-completions', baseURL: 'http://192.168.100.242:8200/v1', models: [{ id: 'm' }] },
+      'manual-route': { api: 'openai-completions', baseURL: 'http://gw/m1', models: [{ id: 'm' }] },
+    },
+  }
+
+  it('returns exactly the servable manual providers list', () => {
+    expect(takeoverRoutesOf({ enabled: true, providers: ['local35b', 'manual-route'] }, piAiServable))
       .toEqual(['local35b', 'manual-route'])
   })
 
+  it('filters out listed-but-unservable routes (opencode-go catalog provider)', () => {
+    const piAi = {
+      providers: {
+        // pi-ai builtin catalog: endpoint on each MODEL, none at provider level.
+        'opencode-go': { models: [{ id: 'deepseek-v4.1-flash' }] },
+        custom: { api: 'openai-completions', baseURL: 'http://192.168.100.242:8200/v1', models: [{ id: 'm' }] },
+      },
+    }
+    expect(takeoverRoutesOf({ enabled: true, providers: ['opencode-go', 'custom'] }, piAi)).toEqual(['custom'])
+  })
+
+  it('third-party registerAdapter routes (our-free-model / workbuddy / trae) are excluded — source-boundary fixture', () => {
+    // Real third-party route ids injected via ctx.llm.registerAdapter, listed in
+    // the manual providers list, but their profiles live in the plugins' OWN
+    // settings namespaces — never in the llm-pi-ai data plane. Product boundary
+    // (user-confirmed 2026-12-04): never taken over; passed to their own adapters.
+    const manual = ['our-free-model', 'our-free-model-region', 'workbuddy', 'trae', 'trae-global', 'qoder', 'custom']
+    const piAi = {
+      providers: {
+        custom: { api: 'openai-completions', baseURL: 'http://192.168.100.242:8200/v1', models: [{ id: 'm' }] },
+      },
+    }
+    expect(takeoverRoutesOf({ enabled: true, providers: manual }, piAi)).toEqual(['custom'])
+    // Fail-closed holds with third-party ids listed and no data plane.
+    expect(takeoverRoutesOf({ enabled: true, providers: manual })).toEqual([])
+  })
+
+  it('FAIL-CLOSED: no piAi data plane -> nothing is taken over (the old "pure manual list" assertion locked a fail-open bug)', () => {
+    expect(takeoverRoutesOf({ enabled: true, providers: ['local35b', 'manual-route'] })).toEqual([])
+  })
+
   it('auto-identified routes are NOT implicitly included (explicit opt-in only)', () => {
-    expect(takeoverRoutesOf({ enabled: true, providers: [] })).toEqual([])
-    expect(takeoverRoutesOf({ enabled: true })).toEqual([])
+    expect(takeoverRoutesOf({ enabled: true, providers: [] }, piAiServable)).toEqual([])
+    expect(takeoverRoutesOf({ enabled: true }, piAiServable)).toEqual([])
   })
 
   it('returns an empty list when the transport is disabled', () => {
-    expect(takeoverRoutesOf({ enabled: false, providers: ['local35b'] })).toEqual([])
+    expect(takeoverRoutesOf({ enabled: false, providers: ['local35b'] }, piAiServable)).toEqual([])
   })
 
   it('returns null when the transport is not composed (namespace absent)', () => {
+    expect(takeoverRoutesOf(undefined, piAiServable)).toBeNull()
     expect(takeoverRoutesOf(undefined)).toBeNull()
   })
 
   it('filters non-string manual entries', () => {
-    expect(takeoverRoutesOf({ enabled: true, providers: ['a', 3, null] })).toEqual(['a'])
+    const piAi = { providers: { a: { api: 'openai-completions', baseURL: 'http://gw/a', models: [{ id: 'm' }] } } }
+    expect(takeoverRoutesOf({ enabled: true, providers: ['a', 3, null] }, piAi)).toEqual(['a'])
+    // Fail-closed even when filtering non-strings (no data plane -> no takeover).
+    expect(takeoverRoutesOf({ enabled: true, providers: ['a', 3, null] })).toEqual([])
+  })
+})
+
+describe('isTransportServable (byte-equivalent port of the transport-side predicate)', () => {
+  it('opencode-go / opencode: no provider-level baseURL (endpoint lives on each model) -> NOT servable', () => {
+    expect(isTransportServable({ models: [{ id: 'deepseek-v4.1-flash' }] })).toBe(false)
+    expect(isTransportServable({ env: ['OPENCODE_API_KEY'] })).toBe(false)
+    expect(isTransportServable(undefined)).toBe(false)
+  })
+
+  it('a custom gateway with a provider-level baseURL IS servable', () => {
+    expect(isTransportServable({ api: 'openai-completions', baseURL: 'http://192.168.100.242:8200/v1' })).toBe(true)
+  })
+
+  it('empty or non-string baseURL is NOT servable', () => {
+    expect(isTransportServable({ baseURL: '' })).toBe(false)
+    expect(isTransportServable({ baseURL: 123 })).toBe(false)
   })
 })
