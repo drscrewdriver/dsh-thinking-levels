@@ -1,5 +1,9 @@
 # dsh-thinking-levels
 
+<p align="center" dir="auto">
+  <a href="https://dshfind.com/zh/plugins/drscrewdriver/dsh-thinking-levels?ref=badge" rel="nofollow"><img src="https://raw.githubusercontent.com/drscrewdriver/dsh-thinking-levels/HEAD/assets/dshfind-card.svg" alt="dshfind - dsh-thinking-levels" data-canonical-src="https://dshfind.com/api/badge/drscrewdriver/dsh-thinking-levels" style="max-width: 100%;"></a>
+</p>
+
 **Per-round thinking-level (`reasoning_effort`) control for [DeepSeek Harness (dsh)](https://github.com/deepseek-ai/deepseek-harness): pick `Auto` (a mask) in the session model selector and the plugin schedules `low` / `high` / `max` from the recent tool-call history before submitting the API effort — or fix a wire level (`off` / `on` / `minimal` / `low` / `medium` / `high` / `xhigh` / `max`) manually. Cheap tool rounds stay cheap; heavy work never starves.**
 
 - [English README](./README.md)
