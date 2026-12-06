@@ -211,6 +211,33 @@ effort` / `思考格式`）**只在 `openai-completions` 路由上渲染**——
 > 故 4.4.4 及之前把这类路由接管后会误将多档表折成 Off/On。自 4.4.5 起折叠额外要求路由 `api` 为
 > `openai-completions`（或缺省），被接管的 Responses/Anthropic 路由端到端保留完整档位集。
 
+## 采样参数（4.14.0 起）
+
+模型行展开后，除了档位与上下文窗口，还有一格「采样参数」：`temperature` / `top_p` /
+`top_k` / `min_p`。它写的是 `dsh-llm-openai-completions` 的 `sampling` 表（键为
+`provider/model`），**只对被接管的路由生效**——采样参数是在传输层自己的 dispatch 里注入的。
+
+为什么需要它：宿主主对话路径**从不发** `temperature`，自定义网关于是回落到自己的默认值
+（vLLM 是 1.0）。某些量化端点（NVFP4 + 投机解码）在 `temperature > 0` 时输出会坍缩成几个
+字符，而界面上原本没有任何地方能改这个值。
+
+三条使用规则：
+
+- **`0` 是合法值**。空输入框 = 不发送；填 `0` = 真的发 `0`（贪心解码）。两者不同。
+- **清空最后一格会删掉该模型的条目**，于是它回到 provider 级兜底值（占位符里显示的就是它）。
+- 未开启「第三方接管」时这一格是禁用的，并写明原因。
+
+两个预设（来自实测，详见传输层 README 的 `sampling` 章节）：
+
+| 预设 | 值 | 用途 |
+|---|---|---|
+| 贪心 | `temperature: 0` | 唯一被反复验证稳定的档位；牺牲随机性 |
+| 保留随机性 | `temperature: 0.7` + `minP: 0.05` | 绕开坏采样路径又保留随机性 |
+
+**反例**：`top_p`（哪怕 0.01）与 `top_k: 20` 在该端点上**救不了**坍缩，不要以为多配几个约束就好了。
+`topK` 在 `openai-responses` 协议、`minP` 在 `openai-responses` / `anthropic-messages` 上会被传输层
+按协议静默丢弃——那是能力差异，不是写入失败。
+
 ## 官方 compat 面：短路工具退役（0.7.0-beta.1）
 
 自定义网关（vLLM / LM Studio / 自建 OpenAI 兼容代理）**声明思考功能后**，本插件自动把修复写入 **dsh 官方 `llm-pi-ai` compat 面**（dsh ≥ **v0.1.0-rc.8** 引入，commit `884f7b9c41`）——若仅为 developer 角色 400 修复，[dsh-llm-openai-completions](https://github.com/drscrewdriver/dsh-llm-openai-completions) 已不再需要、应保持卸载；只有当你明确要用它的三协议接管（见上节）时才安装：

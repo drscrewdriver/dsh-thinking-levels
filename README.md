@@ -287,6 +287,40 @@ time, so they are absent from the DOM.
 > Since 4.4.5 the fold additionally requires the route's `api` to be `openai-completions` (or
 > absent), so a taken-over Responses/Anthropic route keeps its full level set end to end.
 
+## Sampling overrides (since 4.14.0)
+
+Expanding a model line now shows a "Sampling overrides" block beside the level and
+context-window editors: `temperature` / `top_p` / `top_k` / `min_p`. It writes the
+`dsh-llm-openai-completions` `sampling` table (keyed `provider/model`) and therefore
+**only affects taken-over routes** — sampling is injected inside the transport's own
+dispatch.
+
+Why it exists: the harness's main chat loop **never sends** a `temperature`, so a custom
+gateway falls back to its own default (vLLM uses 1.0). Some quantized endpoints (NVFP4 +
+speculative decoding) collapse to a few characters whenever `temperature > 0`, and there
+was previously no place in the UI to change it.
+
+Three rules:
+
+- **`0` is a real value.** An empty box means "do not send"; a literal `0` means greedy
+  decoding. They are different.
+- **Clearing the last box deletes the model's entry**, so the line falls back to the
+  provider-wide value (shown in the placeholder).
+- The block is disabled, with the reason spelled out, while the route is not under
+  third-party takeover.
+
+Two presets, both measured (see the transport README's `sampling` section):
+
+| Preset | Values | Use |
+|---|---|---|
+| Greedy | `temperature: 0` | the only setting repeatedly verified stable; loses randomness |
+| Keep sampling | `temperature: 0.7` + `minP: 0.05` | escapes the broken sampling path while keeping randomness |
+
+**Counter-example**: `top_p` (even 0.01) and `top_k: 20` do **not** rescue the collapse on
+that endpoint — piling on constraints does not help. `topK` is silently dropped on the
+`openai-responses` protocol and `minP` on `openai-responses` / `anthropic-messages`; that
+is a capability gap, not a failed write.
+
 ## Official compat surface: the short-circuit tool is retired (0.7.0-beta.1)
 
 Once custom gateways (vLLM / LM Studio / self-hosted OpenAI-compatible proxies) declare

@@ -35,6 +35,7 @@ import { GuidePanel, GuideRestartButton, guideSteps, isGuideSkipped } from './gu
 import { THINKING_GUIDE_STEPS } from './guide-steps.ts'
 import { mountStarRow } from './star-row-copy.ts'
 import { EffortSyncSection } from './effort-sync-ui.tsx'
+import { SamplingSection, resolveSamplingEntry, samplingOf, type SamplingEntry } from './sampling-ui.tsx'
 import { CompactionPolicySection } from './compaction-policy-ui.tsx'
 import { suggestedEffortsFor, type SuggestionMiss, type TierSuggestion } from '../model-effort-catalog.ts'
 
@@ -725,7 +726,7 @@ function ModelCapabilities(props: {
   const ocSnapshot = useSyncExternalStore(ocSubscribe, ocGetSnapshot)
   const ocSection = (ocSnapshot.status === 'ready' && typeof ocSnapshot.value === 'object' && ocSnapshot.value !== null
     ? ocSnapshot.value
-    : {}) as { enabled?: unknown; providers?: unknown; extraInputs?: unknown }
+    : {}) as { enabled?: unknown; providers?: unknown; extraInputs?: unknown; sampling?: unknown }
   const ocWritable = ocSnapshot.status === 'ready' && ocSnapshot.writable && !readonly
   // Optimistic overlay (plan tl-write-immediacy §B): pending values shadow the
   // snapshots until their write settles. resolve(true) implies the client has
@@ -733,10 +734,10 @@ function ModelCapabilities(props: {
   // is gap-free; resolve(false) rolls the overlay back AND surfaces the error
   // banner. Optimistic writes deliberately do NOT touch `busy` — a 350ms
   // grey-out would defeat the instant-flip this overlay exists for.
-  const [pendingOc, setPendingOc] = useState<Partial<{ enabled: boolean; providers: string[]; extraInputs: Record<string, string[]> }>>({})
+  const [pendingOc, setPendingOc] = useState<Partial<{ enabled: boolean; providers: string[]; extraInputs: Record<string, string[]>; sampling: Record<string, SamplingEntry> }>>({})
   const [pendingPi, setPendingPi] = useState<Record<string, unknown> | undefined>(undefined)
   const [writeError, setWriteError] = useState<string | null>(null)
-  const viewOc = { ...ocSection, ...pendingOc } as { enabled?: unknown; providers?: unknown; extraInputs?: unknown }
+  const viewOc = { ...ocSection, ...pendingOc } as { enabled?: unknown; providers?: unknown; extraInputs?: unknown; sampling?: unknown }
   const unavailable = snapshot.status === 'unavailable'
   const providers = snapshot.status === 'ready' ? providersOf(snapshot) : {}
   // H1: the overlay must sit at the SOURCE of the model-row derivation chain —
@@ -836,6 +837,33 @@ function ModelCapabilities(props: {
   /** The model's extra input modalities declared on the transport ('provider/model' key). */
   const modelExtrasOf = (providerId: string, modelId: string): string[] =>
     extraInputsOf(viewOc)[`${providerId}/${modelId}`] ?? []
+
+  /**
+   * Write one model line's sampling overrides onto the transport's `sampling`
+   * table ('provider/model' key, the `extraInputs` shape). `undefined` deletes
+   * the key entirely so the route falls back to its provider-wide entry — the
+   * transport resolves exact → provider, and an empty row would shadow it.
+   */
+  const commitSampling = (providerId: string, modelId: string, next: SamplingEntry | undefined): void => {
+    if (ocScope === undefined || !ocWritable) return
+    const current = samplingOf(viewOc)
+    const modelKey = `${providerId}/${modelId}`
+    const table: Record<string, SamplingEntry> = { ...current }
+    if (next === undefined) delete table[modelKey]
+    else table[modelKey] = next
+    setPendingOc(cur => ({ ...cur, sampling: table }))
+    void setWithRetry(ocScope, 'sampling', table).then(({ ok }) => {
+      setPendingOc(cur => {
+        const rest = { ...cur }
+        delete rest['sampling']
+        return rest
+      })
+      if (!ok) {
+        setPendingOc(cur => ({ ...cur, sampling: current }))
+        setWriteError(t('card.writeError'))
+      }
+    })
+  }
 
   /** Toggle one model's video/audio/pdf declaration on the transport's extraInputs.
    *  The host pi-ai schema caps model-row `input` at text|image, so omni
@@ -1597,6 +1625,28 @@ function ModelCapabilities(props: {
                                   : null}
                               </label>
                             </div>
+                            {/* Sampling overrides (temperature / top_p / top_k /
+                                min_p) for the TAKEN-OVER transport: the only
+                                place a user can stop a custom gateway from
+                                falling back to its own default temperature
+                                (vLLM 1.0), which is what collapses some
+                                quantized endpoints. Written to the transport's
+                                `sampling` table, live on the next request. */}
+                            {(() => {
+                              const resolved = resolveSamplingEntry(samplingOf(viewOc), entry.providerId, entry.modelId)
+                              return (
+                                <SamplingSection
+                                  providerId={entry.providerId}
+                                  modelId={entry.modelId}
+                                  entry={resolved.entry}
+                                  inherited={resolved.inherited}
+                                  active={takeoverActiveOf(viewOc, entry.providerId, viewProviders)}
+                                  readonly={readonly || busy || !ocWritable}
+                                  t={t}
+                                  onCommit={next => commitSampling(entry.providerId, entry.modelId, next)}
+                                />
+                              )
+                            })()}
                           </div>
                         )
                         : null}

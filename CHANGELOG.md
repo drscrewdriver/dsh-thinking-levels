@@ -1,5 +1,17 @@
 # Changelog
 
+## 4.14.0 (2026-12-07)
+
+**模型能力面板新增「采样参数」分区：temperature / top_p / top_k / min_p 可在界面上直接改，写进接管传输层的 `sampling` 表。**
+
+- 背景：`dsh-llm-openai-completions` 0.4.14 起支持按路由钉采样参数，但只能手改 `cordis.patch.yml`。而实测的坏端点（NVFP4 量化 + 投机解码的 vLLM，`temp ≥ 0.15` 即输出坍缩到几字符）恰恰是用户最需要在界面上改的一种——主对话路径从不发 `temperature`，网关就回落到自己的默认 1.0。
+- 新增 `src/client/sampling-ui.tsx`：每个模型行展开后四格输入（temperature / top_p / top_k / min_p），写 `llm-openai-completions.sampling` 的 `provider/model` 键；带「贪心」与「保留随机性」两个预设（后者为 `temperature: 0.7 + minP: 0.05`，实测唯一能救回随机性的组合）。
+- **`0` 是合法值**：空输入框表示「不发送」，字面 `0`（贪心 / `top_k: 0` / `min_p: 0`）原样保留。任何真值判定都会把贪心悄悄变回坏路径，所以解析一律按空串与数字分开判，并有断言锁死。
+- 清空最后一格会**删除该行条目**而不是写 `{}`：空条目会遮蔽传输层本会继承的 provider 级兜底值。
+- 只在路由「第三方接管」开启时可用；未接管时禁用并说明原因（采样只在接管 dispatch 内注入）。行内无自身条目时，占位符显示继承的 provider 级值。
+- `topK` 在 `openai-responses` 协议、`minP` 在 `openai-responses`/`anthropic-messages` 上由传输层按协议丢弃，提示文字已写明「这不是写入失败」。
+- 10 语文案新增 13 个键；新增 `tests/sampling-ui.spec.tsx` 20 例（`0` 保真 / 精确键优先 / 清空删行 / 超范围拒绝 / 未接管禁用 / 预设）。
+
 ## 4.13.3 (2026-11-28)
 
 **档位库对齐厂商真实档位：DeepSeek 只留三档+off，新增小米 MiMo（仅开关），并给逐模型加「按建议自动设置」。**
