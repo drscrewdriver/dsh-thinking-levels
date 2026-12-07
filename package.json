@@ -136,7 +136,9 @@
     "release:4x": "npm publish --tag dsh-0.2.0 --registry=https://registry.npmjs.org",
     "typecheck": "tsc --noEmit",
     "lint": "eslint src tests",
-    "test": "vitest run"
+    "test": "vitest run",
+    "check:version": "node scripts/star-version.mjs --check",
+    "prebuild": "node scripts/star-version.mjs"
   },
   "license": "MIT",
   "dsh": {
