@@ -41,7 +41,13 @@ function collectRegistrations(
   withDirectories = true,
   generation: 'configForms' | 'settingsScope' | 'both' = 'configForms',
   nsStatus: Record<string, string> = {},
-  opts: { throwOnChildren?: boolean; advance?: boolean; takeoverUi?: boolean } = {},
+  opts: {
+    throwOnChildren?: boolean
+    advance?: boolean
+    takeoverUi?: boolean
+    /** The host's `remote.agentTeams` face; absent = a host without the row. */
+    teamRemote?: { setEnabled: (sessionId: string, enabled: boolean) => Promise<unknown> }
+  } = {},
 ): { declared: string[]; registrations: CapturedRegistration[]; forms: string[]; ledger: Array<Record<string, unknown>>; flipTakeoverUi: (on: boolean) => void; disposals: string[] } {
   const declared: string[] = []
   const registrations: CapturedRegistration[] = []
@@ -114,7 +120,10 @@ function collectRegistrations(
           else if (dep === 'configForms' && ctx.configForms) scope[dep] = { get: ctx.configForms.get }
           else if (dep === 'settingsScope' && ctx.settingsScope) scope[dep] = ctx.settingsScope
           else if (dep === 'sessions') scope[dep] = {}
-          else if (dep === 'remote' || dep === 'remote.session') scope[dep] = {}
+          // The agent-team face rides the remote CONTAINER ('remote'), never
+          // the seat's dependency set — the row's own deferred inject reads it.
+          else if (dep === 'remote') scope[dep] = opts.teamRemote === undefined ? {} : { agentTeams: opts.teamRemote }
+          else if (dep === 'remote.session') scope[dep] = {}
         }
         cb(scope)
       }
@@ -264,7 +273,7 @@ describe('config-form contract (declarative settings, family shared tab)', () =>
     // The seat gate probes the own namespace once before registering, and the
     // face re-reads it: the modern entry id appears on both sides of the pair.
     expect(forms).toEqual(['dsh-thinking-levels', 'llm-pi-ai', 'llm-deepseek', 'dsh-thinking-levels'])
-    expect(Object.keys(face).sort()).toEqual(['deepseekScope', 'directory', 'lastEffectiveEffort', 'piAiScope', 'tlScope'])
+    expect(Object.keys(face).sort()).toEqual(['deepseekScope', 'directory', 'lastEffectiveEffort', 'piAiScope', 'team', 'tlScope'])
     expect(face['directory']).toMatchObject({ sessionId: 'session-1' })
     // No projection channel in this fixture: the key degrades to undefined
     // rather than throwing (a thrown inject would abdicate the seat).
@@ -410,5 +419,72 @@ describe('lastEffectiveEffort injection (issue #11)', () => {
     const inject = injectOf()
     expect(inject).toBeDefined()
     expect(inject!('session-1')['lastEffectiveEffort']).toBeUndefined()
+  })
+})
+
+/**
+ * The agent-team wiring: the footer row's write face.
+ *
+ * The seat MUST NOT add `remote.agentTeams` to its own dependency set — a host
+ * without the service would then never fire that inject and the whole model
+ * takeover would silently disappear (the 4.4.1 failure mode). The face is
+ * captured on its own `['remote','remote.agentTeams']` inject and handed to the
+ * panel as a stable closure, so the row starts working whenever it lands.
+ */
+describe('agent-team write face (footer row wiring)', () => {
+  /** The inject declarations apply makes, in order. */
+  function seatInjects(opts: { teamRemote?: { setEnabled: (sessionId: string, enabled: boolean) => Promise<unknown> } } = {}): {
+    injected: string[][]
+    face: Record<string, unknown>
+  } {
+    const c = collectRegistrations(true, 'configForms', {}, { takeoverUi: true, ...opts })
+    const { options } = c.registrations.find(r => r.slot === 'conversation.input.model')!
+    const face = (options['inject'] as (sessionId: string) => Record<string, unknown>)('session-1')
+    return { injected: [], face }
+  }
+
+  it('hands the panel a team face that forwards to remote.agentTeams', async () => {
+    const calls: Array<[string, boolean]> = []
+    const { face } = seatInjects({
+      teamRemote: {
+        setEnabled: (sessionId: string, enabled: boolean) => {
+          calls.push([sessionId, enabled])
+          return Promise.resolve({ ok: true } as const)
+        },
+      },
+    })
+    const team = face['team'] as { setEnabled: (id: string, on: boolean) => Promise<string | null> }
+    expect(typeof team.setEnabled).toBe('function')
+    await expect(team.setEnabled('session-1', true)).resolves.toBeNull()
+    expect(calls).toEqual([['session-1', true]])
+  })
+
+  it('returns the host message when the host refuses the write', async () => {
+    const { face } = seatInjects({
+      teamRemote: { setEnabled: () => Promise.resolve({ ok: false, error: { message: 'team disabled by policy' } }) },
+    })
+    const team = face['team'] as { setEnabled: (id: string, on: boolean) => Promise<string | null> }
+    await expect(team.setEnabled('session-1', false)).resolves.toBe('team disabled by policy')
+  })
+
+  it('never throws and reports an unavailable service instead', async () => {
+    const { face } = seatInjects()
+    const team = face['team'] as { setEnabled: (id: string, on: boolean) => Promise<string | null> }
+    const result = await team.setEnabled('session-1', true)
+    expect(typeof result).toBe('string')
+    expect(result).toContain('agent-team remote is unavailable')
+  })
+
+  it('turns a thrown host call into a message rather than a rejection', async () => {
+    const { face } = seatInjects({
+      teamRemote: { setEnabled: () => Promise.reject(new Error('socket closed')) },
+    })
+    const team = face['team'] as { setEnabled: (id: string, on: boolean) => Promise<string | null> }
+    await expect(team.setEnabled('session-1', true)).resolves.toBe('socket closed')
+  })
+
+  it('keeps the seat registered without the agent-team service (own inject, not the seat deps)', () => {
+    const { registrations } = collectRegistrations(true, 'configForms', {}, { takeoverUi: true })
+    expect(registrations.filter(r => r.slot === 'conversation.input.model')).toHaveLength(1)
   })
 })

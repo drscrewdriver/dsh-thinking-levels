@@ -31,6 +31,7 @@ import type {} from '@deepseek-ai/dsh-client-ui-settings/client'
 import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
 import { LOCALE_PACKS, NS, de, en, es, fr, it, ja, ko, pt, ru, zh } from './locales.ts'
 import { ModelPanel, type ModelPanelInjected } from './model-panel.tsx'
+import type { TeamSwitchFace } from './team-mode-row.tsx'
 import { EffortTrace } from './effort-trace.tsx'
 import { projectionValueOf } from './projection-value.ts'
 import { ProjectionDataHook } from './context-ring.tsx'
@@ -318,6 +319,9 @@ export function apply(ctx: ClientContext): void {
         // instead; `undefined` on any host without it, and the chip degrades to
         // the plain intent label.
         lastEffectiveEffort: lastEffectiveOf(sessionsRef, sessionId),
+        // The footer's agent-team row: the always-stable face above. The row
+        // gates on the `agentTeam` projection, not on this face's presence.
+        team: teamFace,
       }
     },
   })
@@ -379,6 +383,43 @@ export function apply(ctx: ClientContext): void {
       }
     })
   })
+
+  /**
+   * The agent-team write face, captured on its OWN deferred inject.
+   *
+   * It must NOT ride the seat's `['modelDirectories','sessions','remote','remote.session']`
+   * dependency set: a missing `remote.agentTeams` would then keep the whole
+   * seat unregistered (the 4.4.1 failure mode), and the model takeover would
+   * silently disappear on hosts without the agent-team row. A separate inject
+   * fires when the service starts and leaves the seat untouched when it never
+   * does.
+   *
+   * `scope['remote']` is read defensively: the remote container may arrive as
+   * an empty object on hosts whose remote services start later.
+   */
+  let teamRemote: TeamRemoteFace | undefined
+  scopeInject(['remote', 'remote.agentTeams'], (scope) => {
+    const remote = scope['remote'] as { agentTeams?: TeamRemoteFace } | undefined
+    if (remote?.agentTeams?.setEnabled !== undefined) teamRemote = remote.agentTeams
+  })
+  /**
+   * The stable face the panel receives: reads the ref per call, so the row
+   * starts working whenever the inject lands — no re-registration. Never
+   * throws; a missing service or a thrown call becomes the message the row
+   * shows inline.
+   */
+  const teamFace: TeamSwitchFace = {
+    setEnabled: async (sessionId: string, enabled: boolean) => {
+      const face = teamRemote
+      if (face === undefined) return 'agent-team remote is unavailable'
+      try {
+        const result = await face.setEnabled(sessionId, enabled)
+        return result.ok === true ? null : result.error?.message ?? 'agent-team setEnabled failed'
+      } catch (error) {
+        return error instanceof Error ? error.message : String(error)
+      }
+    },
+  }
 
   // Effort-trace tab (conversation.view — the dsh-perm-gate history pattern):
   // a run-length timeline of the levels this session's requests actually went

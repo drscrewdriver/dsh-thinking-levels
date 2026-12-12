@@ -104,7 +104,19 @@ interface InstanceFace {
   props: Record<string, unknown>
 }
 
-function renderPanel(currentEffort: string | undefined, tlValue: Record<string, unknown>): RendererFace {
+/** Extra seat surfaces: the team write face and the session standard hooks. */
+interface SeatExtras {
+  team?: { setEnabled: (sessionId: string, enabled: boolean) => Promise<string | null> }
+  useProjection?: (key: string) => unknown
+  useSession?: (select: (session: { subagent?: unknown }) => unknown) => unknown
+  useSessions?: (select: (state: { byId?: Record<string, { origin?: string }> }) => unknown) => unknown
+}
+
+function renderPanel(
+  currentEffort: string | undefined,
+  tlValue: Record<string, unknown>,
+  extras: SeatExtras = {},
+): RendererFace {
   const element = createElement(ModelPanel as never, {
     directory: makeDirectory(currentEffort),
     piAiScope: inertScope(piSnapshot),
@@ -112,6 +124,7 @@ function renderPanel(currentEffort: string | undefined, tlValue: Record<string, 
     tlScope: inertScope({ status: 'ready', value: tlValue, revision: 1, writable: true, base: {}, user: {}, mode: 'host' }),
     sessionId: 's1',
     t: identity,
+    ...extras,
   } as never)
   let renderer: RendererFace | undefined
   act(() => { renderer = create(element) as unknown as RendererFace })
@@ -261,5 +274,62 @@ describe('writeThinkingRow (issue #6)', () => {
     writeThinkingRow(entry('anthropic-messages'), row, false)
     expect(row['reasoningEfforts']).toBe(false)
     expect(row['compat']).toEqual({})
+  })
+})
+
+/**
+ * The agent-team footer row (the re-drawn official `ui-agent-team` summary):
+ * it sits at the bottom of the takeover popup — after the scrolling model
+ * groups, before the error banner — and disappears entirely when the host
+ * cannot support it.
+ */
+describe('ModelPanel agent-team footer', () => {
+  const teamStub = {
+    setEnabled: () => Promise.resolve(null),
+  }
+
+  it('renders the team row below the model groups once the popup is open', () => {
+    const renderer = renderPanel('auto', { level: 'auto' }, {
+      team: teamStub,
+      useProjection: (key: string) => (key === 'agentTeam' ? { enabled: true } : undefined),
+      useSession: () => false,
+      useSessions: () => false,
+    })
+    expect(json(renderer)).not.toContain('panel.team.label')
+    const trigger = find(renderer, { 'aria-haspopup': 'dialog' })
+    act(() => { (trigger.props.onClick as () => void)() })
+    const text = json(renderer)
+    expect(text).toContain('panel.team.label')
+    expect(text).toContain('panel.team.description')
+    // Order: the model groups come first, the footer row last (it is a fixed
+    // footer outside the scrolling list, never interleaved with the models).
+    expect(text.indexOf('Provider One')).toBeLessThan(text.indexOf('panel.team.label'))
+    expect(text.indexOf('Alpha One')).toBeLessThan(text.indexOf('panel.team.label'))
+  })
+
+  it('keeps the popup intact and omits the row on a host without the session hooks (≤0.2.1)', () => {
+    // The batch absence: no `useProjection`/`useSession`/`useSessions` — the
+    // whole `ui-session` client half is missing there. The panel must render
+    // exactly as before (no `not a function`), with no footer row.
+    const renderer = renderPanel('auto', { level: 'auto' }, { team: teamStub })
+    const trigger = find(renderer, { 'aria-haspopup': 'dialog' })
+    act(() => { (trigger.props.onClick as () => void)() })
+    const text = json(renderer)
+    expect(text).toContain('Provider One')
+    expect(text).toContain('Alpha One')
+    expect(text).not.toContain('panel.team.label')
+    expect(text).not.toContain('not a function')
+  })
+
+  it('omits the row when the agentTeam projection is absent while remote is present', () => {
+    const renderer = renderPanel('auto', { level: 'auto' }, {
+      team: teamStub,
+      useProjection: () => undefined,
+      useSession: () => false,
+      useSessions: () => false,
+    })
+    const trigger = find(renderer, { 'aria-haspopup': 'dialog' })
+    act(() => { (trigger.props.onClick as () => void)() })
+    expect(json(renderer)).not.toContain('panel.team.label')
   })
 })

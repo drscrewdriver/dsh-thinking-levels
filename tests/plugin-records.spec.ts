@@ -23,8 +23,14 @@ afterEach(() => {
 describe('markSchedulerWrite — degrades without throwing', () => {
   it('reports unavailable when the host package cannot be imported', async () => {
     const warnings: string[] = []
-    // No @deepseek-ai/dsh-session in this repo's node_modules: the dynamic
-    // import rejects, which is exactly the older-host shape.
+    // The absence is SIMULATED: whether `@deepseek-ai/dsh-session` resolves
+    // depends on the surrounding install (this plugin's own node_modules on
+    // CI, a hoisted parent copy in a dev monorepo), so relying on the real
+    // resolution made this assertion environment-dependent. The shape under
+    // test is the host that exports no `appendPluginRecord`, whichever way the
+    // package lookup goes.
+    vi.doMock('@deepseek-ai/dsh-session', () => ({}))
+    resetSchedulerMarkChannel()
     const committed = await markSchedulerWrite({}, { level: 'low' }, { warn: (m) => warnings.push(m) })
     expect(committed).toBe(false)
     expect(schedulerMarkChannel()).toBe('unavailable')

@@ -44,6 +44,8 @@ import { ContextRing } from './context-ring.tsx'
 import { EffortSlider } from './effort-slider.tsx'
 import { orderEffortsForSlider } from '../thinking-level.ts'
 import { CONTEXT_WINDOW_PRESETS, formatContextWindow, validateContextWindow } from '../context-window.ts'
+import { TeamModeRow } from './team-mode-row.tsx'
+import type { TeamSwitchFace } from './team-mode-row.tsx'
 
 /** The official DeepSeek provider route owned by the llm-deepseek adapter. */
 const DEEPSEEK_PROVIDER = 'deepseek-official'
@@ -117,6 +119,13 @@ export interface ModelPanelInjected {
    * requests went out as `high`.
    */
   lastEffectiveEffort?: string
+  /**
+   * The host's agent-team write face (`remote.agentTeams.setEnabled`), wrapped
+   * so a call never throws. Undefined on hosts without the service — the
+   * footer's team row then hides the same way an absent `agentTeam` projection
+   * hides it (src/client/team-mode-row.tsx owns the gate).
+   */
+  team?: TeamSwitchFace
 }
 
 /** Full props: the injected face + the session standard seat + locale copy. */
@@ -125,6 +134,17 @@ export interface ModelPanelProps extends ModelPanelInjected {
   sessionId: string
   /** Locale copy thunk. */
   t: (key: string) => string
+  /** The composer refuses interaction (host `locked`): the team row is disabled. */
+  locked?: boolean
+  /**
+   * Session standard seats, injected at runtime by the host's seat machinery.
+   * All three are optional and the panel passes them straight through: on
+   * harness lines without the `ui-session` client half they are absent as a
+   * batch, and the team row then hides itself.
+   */
+  useProjection?: (key: string) => unknown
+  useSession?: (select: (session: { subagent?: unknown }) => unknown) => unknown
+  useSessions?: (select: (state: { byId?: Record<string, { origin?: string }> }) => unknown) => unknown
 }
 
 /* ── shared inline styling (no CSS modules in the client bundle) ───────── */
@@ -464,7 +484,10 @@ function stopIndexOf(value: number | undefined): number {
  * (the "max context window" editor moved into each line).
  * @param props - injected directory + config forms, session seat, copy.
  */
-export function ModelPanel({ directory, piAiScope, deepseekScope, tlScope, sessionId, lastEffectiveEffort, t }: ModelPanelProps): JSX.Element {
+export function ModelPanel({
+  directory, piAiScope, deepseekScope, tlScope, sessionId, lastEffectiveEffort, t,
+  team, locked, useProjection, useSession, useSessions,
+}: ModelPanelProps): JSX.Element {
   const state = useSyncExternalStore(
     listener => directory?.store.subscribe(listener) ?? (() => {}),
     () => directory?.store.getSnapshot() ?? UNAVAILABLE_STATE,
@@ -1008,6 +1031,19 @@ export function ModelPanel({ directory, piAiScope, deepseekScope, tlScope, sessi
                   <div style={statusStyle}>{t('model.panel.empty')}</div>
                 )}
               </div>
+              {/* The agent-team collaboration row: a fixed footer under the
+                  scrolling model list (above the error banner), so it stays
+                  reachable while the list scrolls. It owns its visibility
+                  gate and its top divider — `popStyle` stays untouched. */}
+              <TeamModeRow
+                sessionId={sessionId}
+                locked={locked}
+                team={team}
+                useProjection={useProjection}
+                useSession={useSession}
+                useSessions={useSessions}
+                t={t}
+              />
               {directory !== undefined && state.error !== null && <div style={errorBannerStyle} role="status">{state.error}</div>}
             </div>
           </>

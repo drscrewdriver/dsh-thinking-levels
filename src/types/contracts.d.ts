@@ -194,6 +194,32 @@ declare module '@deepseek-ai/dsh-client-locale/client' {
   }
 }
 
+/**
+ * The optional client face of the host's agent-team half (owned by the
+ * `dsh-agent-team` row). Declared as a global ambient type because the plugin
+ * never value-imports the harness packages: the service reaches this plugin
+ * through the client context's `remote.agentTeams` member, and harness lines
+ * without the row simply leave it undefined.
+ *
+ * Availability: from 0.2.2-alpha.2 the composition mounts this service
+ * unconditionally, so `remote.agentTeams` presence is NOT the capability gate —
+ * the `agentTeam` projection is (see src/client/team-mode-row.tsx).
+ */
+interface TeamRemoteFace {
+  /**
+   * Turn the session's agent-team collaboration on or off.
+   *
+   * @param sessionId - the owning conversation.
+   * @param enabled - the requested state.
+   * @returns `{ ok: true }` when the host accepted the write, otherwise
+   * `{ ok: false, error }` carrying the host's message (never throws).
+   */
+  setEnabled(
+    sessionId: string,
+    enabled: boolean,
+  ): Promise<{ ok: true } | { ok: false; error: { message: string } }>
+}
+
 declare module '@deepseek-ai/dsh-client-ui-settings/client' {
   /** Snapshot of one plugin's config form, as the client reads it. */
   export interface ConfigFormSnapshot<T> {

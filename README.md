@@ -114,6 +114,8 @@ DeepSeek lines (the official route, or any gateway model whose id/name says deep
 
 New setting `takeoverUi` (default **off**): the plugin no longer replaces the composer's model popup — search, grouping and loading stay with the shipped selector, and the `auto` mask still arrives through the server-side advertisement; official-model context editing lives on the settings card. Turning it on restores the ModelPanel takeover (per-line editors + popup search). Changes apply immediately — no reload needed.
 
+With the takeover on, an **agent-team collaboration switch** sits in a fixed footer row at the bottom of the model popup (outside the scrolling model list). It is the same control the official `agent-team` row offers: the state comes from the session's `agentTeam` projection, switching calls the host's `agentTeams.setEnabled`, turning it off asks for confirmation once a model has actually been used by the team, and a failed call shows the host's message inline instead of flipping the switch. Only root sessions get the row — an addressed sub-session renders nothing — and on hosts without the `agent-team` row (no `agentTeam` projection) the row stays hidden, so the popup is unchanged.
+
 The strip is community whale-girl artwork sourced from [HanaAyane/dsh-reasoning-effort](https://github.com/HanaAyane/dsh-reasoning-effort) (`assets/chibi-runner-strip.png`); regenerate the inlined asset with `python tools/whale-mascot.py`.
 
 ## Context-window presets

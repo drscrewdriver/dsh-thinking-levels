@@ -81,6 +81,8 @@ DeepSeek 行（官方路由，或 id/名称含 deepseek 的网关模型）滑钮
 
 新增设置项「模型界面接管」（`takeoverUi`，缺省关闭）：关闭时不替换官方模型弹窗——搜索、分组、加载都由宿主原生选择器负责，`auto` 档位照常经服务端广告出现；官方模型的上下文编辑在设置卡内完成。开启时恢复本插件的 ModelPanel 接管（逐行上下文/档位编辑 + 弹窗搜索）。切换即时生效，无需重载。
 
+接管开启后，模型弹窗**底部固定一行**「智能体团队协作」开关（在滚动模型列表之外）。它与官方 `agent-team` 那一行等效：状态取自会话的 `agentTeam` 投影，拨动调用宿主的 `agentTeams.setEnabled`；团队已经真正用过模型时，关闭会先要一次确认；调用失败把宿主返回的消息内联显示，不会乐观翻转。仅根会话出现该行（子会话整行不渲染）；宿主没有 `agent-team` 行（拿不到 `agentTeam` 投影）时整行隐藏，弹窗与此前完全一致。
+
 立绘为社区鲸鱼娘二创，来源 [HanaAyane/dsh-reasoning-effort](https://github.com/HanaAyane/dsh-reasoning-effort)（`assets/chibi-runner-strip.png`）；用 `python tools/whale-mascot.py` 可重新生成内联素材。
 
 ## 模型能力守卫（v0.5.0）
