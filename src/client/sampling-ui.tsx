@@ -165,7 +165,7 @@ const hintStyle: CSSProperties = {
 }
 
 const controlStyle: CSSProperties = {
-  background: 'var(--dsw-alias-bg-surface, rgba(127,127,127,0.12))',
+  background: 'var(--dsw-alias-bg-layer-3, rgba(127,127,127,0.12))',
   color: 'var(--dsw-alias-label-primary, inherit)',
   border: '1px solid var(--dsw-alias-border-l2)',
   borderRadius: '6px',

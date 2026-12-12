@@ -284,6 +284,43 @@ describe('capability card protocol surface (issue #7)', () => {
 })
 
 /**
+ * The native `<select>` popup follows the root `color-scheme` the host's
+ * ThemePresenter writes on every theme change. A scheme frozen at bundle eval
+ * (the old luminance probe) survives the first theme/skin switch and repaints
+ * the popup in the wrong palette, so the card must not set one at all — and the
+ * surface token must be one the host actually defines, or every shell falls
+ * back to the plugin's own guess.
+ */
+describe('native control theming (dark-mode popup)', () => {
+  /** Every rendered `<select>`, with the inline style it carries. */
+  function selects(renderer: RendererFace): InstanceFace[] {
+    return renderer.root.findAll(node => node.type === 'select')
+  }
+
+  it('never pins colorScheme on a select', () => {
+    const renderer = renderCard('openai-responses')
+    const found = selects(renderer)
+    expect(found.length).toBeGreaterThan(0)
+    for (const select of found) {
+      const style = select.props['style'] as Record<string, unknown>
+      expect(style['colorScheme']).toBeUndefined()
+      expect(JSON.stringify(style)).not.toContain('colorScheme')
+    }
+  })
+
+  it('paints the control with a real host surface token, not a phantom one', () => {
+    for (const select of selects(renderCard('openai-responses'))) {
+      const background = String((select.props['style'] as Record<string, unknown>)['background'])
+      expect(background).toContain('--dsw-alias-bg-layer-3')
+      // `--dsw-alias-bg-surface` is defined by no supported host version, so a
+      // control reading it always renders the plugin's own fallback colour.
+      expect(background).not.toContain('bg-surface')
+      expect(background).not.toContain('#fff')
+    }
+  })
+})
+
+/**
  * Issue #8: opening the level editor outside completions is only safe if the
  * APPLY path stops dragging the completions-only `supportsReasoningEffort` along.
  * That side effect used to fire whenever a non-toggle level was ticked, which on

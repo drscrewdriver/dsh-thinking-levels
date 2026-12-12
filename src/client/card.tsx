@@ -118,24 +118,16 @@ const rowStyle: CSSProperties = {
 
 const labelStyle: CSSProperties = { margin: 0, color: 'var(--dsw-alias-label-primary)' }
 
-/** Native form controls (the select's dropdown popup) follow `color-scheme`,
- * which the ≤0.1.6 shells never set — derive it from the body luminance once
- * at bundle eval so dark-theme hosts get dark popups without a media query
- * (the app theme isn't the OS theme, so prefers-color-scheme would lie). */
-const controlColorScheme: 'dark' | 'light' = (() => {
-  try {
-    const rgb = getComputedStyle(document.body).backgroundColor.match(/\d+/g) ?? ['255', '255', '255']
-    const [r, g, b] = rgb.map(Number)
-    return (r * 299 + g * 587 + b * 114) / 1000 < 128 ? 'dark' : 'light'
-  } catch { return 'light' }
-})()
-
+/** Native form controls (the select's dropdown popup) follow the root
+ * `color-scheme`, which the host's ThemePresenter writes on every theme change
+ * (`ui-layout/theme-presenter.ts`) since 0.1.0-rc.8. Never freeze a scheme here:
+ * a value computed once at bundle eval goes stale on the first theme or skin
+ * switch and repaints the popup in the wrong palette. */
 const controlStyle: CSSProperties = {
-  // Translucent fallback: the alias tokens don't exist on the ≤0.1.6 shells,
-  // and the old `#fff` fallback painted white controls onto dark dialogs.
-  background: 'var(--dsw-alias-bg-surface, rgba(127,127,127,0.12))',
+  // `bg-layer-3` exists on every supported shell with a light and a dark value;
+  // the translucent fallback only covers a host that lost the token entirely.
+  background: 'var(--dsw-alias-bg-layer-3, rgba(127,127,127,0.12))',
   color: 'var(--dsw-alias-label-primary, inherit)',
-  colorScheme: controlColorScheme,
   border: '1px solid var(--dsw-alias-border-l2)',
   borderRadius: '4px',
   padding: '3px 8px',
@@ -247,7 +239,7 @@ const levelRowStyle: CSSProperties = {
 const levelNameStyle: CSSProperties = { margin: 0, fontSize: '12px', lineHeight: '18px', color: 'var(--dsw-alias-label-secondary)' }
 
 const wireInputStyle: CSSProperties = {
-  background: 'var(--dsw-alias-bg-surface, #fff)',
+  background: 'var(--dsw-alias-bg-layer-3, rgba(127,127,127,0.12))',
   color: 'var(--dsw-alias-label-primary)',
   border: '1px solid var(--dsw-alias-border-l2)',
   borderRadius: '4px',

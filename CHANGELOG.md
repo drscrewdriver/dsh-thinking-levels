@@ -1,5 +1,14 @@
 # Changelog
 
+## 4.14.1 (2026-12-12)
+
+**修复深色主题下设置面下拉菜单弹层仍是白底黑字：插件冻结了宿主的 `color-scheme`。**
+
+- 根因：`controlStyle` 在模块作用域算了一次 `colorScheme: 'dark' | 'light'`（按 `document.body` 背景亮度猜测）并永久冻结。宿主 `ui-layout` 的 ThemePresenter 本来就在每次主题变更时把解析后的方案写到 `document.documentElement.style.colorScheme`，原生 `<select>` 弹层会自动跟随；插件这层覆盖反而在用户切换主题或换皮肤后继续用启动时的旧值，于是弹层与卡片撕裂。
+- 修法：删掉 `controlColorScheme` 常量与 `colorScheme` 内联样式，把配色交还宿主根 `color-scheme`（逐 tag 验证 0.1.0-rc.8 / 0.1.5-rc.1 / 0.1.6-alpha.2 / 0.1.7-rc.2 / 0.2.2-rc.5 都有这行）。不再需要订阅主题事件。
+- 附带：`controlStyle` / `wireInputStyle`（`sampling-ui.tsx` 同处）把首选 token 从 `--dsw-alias-bg-surface` 换成 `--dsw-alias-bg-layer-3`。前者在**任何**受支持宿主版本里都没有定义，所以控件一直渲染的是插件自己的回退色（`wireInputStyle` 的回退还是 `#fff`，深色下直接刷白）；后者逐 tag 验证存在且带深浅两套值。
+- 新增 `tests/card-gate.spec.tsx` 两条断言：渲染出的 `<select>` 内联样式不含 `colorScheme`；底色引用 `bg-layer-3` 且不含 `bg-surface` / `#fff`。两条都做过回退变红的反向验证。
+
 ## 4.14.0 (2026-12-07)
 
 **模型能力面板新增「采样参数」分区：temperature / top_p / top_k / min_p 可在界面上直接改，写进接管传输层的 `sampling` 表。**
