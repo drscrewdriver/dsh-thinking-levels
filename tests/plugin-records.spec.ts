@@ -17,6 +17,10 @@ import {
 
 afterEach(() => {
   resetSchedulerMarkChannel()
+  // Module mocks are process-scoped: leaving one in place would make later
+  // cases see a fabricated host package (and silently change their result).
+  vi.doUnmock('@deepseek-ai/dsh-session-store')
+  vi.doUnmock('@deepseek-ai/dsh-session')
   vi.restoreAllMocks()
 })
 
@@ -35,6 +39,19 @@ describe('markSchedulerWrite — degrades without throwing', () => {
     expect(committed).toBe(false)
     expect(schedulerMarkChannel()).toBe('unavailable')
     expect(warnings).toHaveLength(1)
+  })
+
+  it('prefers the split store package that still carries the export', async () => {
+    // 0.3.0-rc.1 moved `appendPluginRecord` to `dsh-session-store`; the probe must
+    // find it there instead of giving up on the package that no longer exports it.
+    const append = vi.fn(() => ({ ok: true }))
+    vi.doMock('@deepseek-ai/dsh-session-store', () => ({ appendPluginRecord: append }))
+    vi.doMock('@deepseek-ai/dsh-session', () => ({}))
+    resetSchedulerMarkChannel()
+    const committed = await markSchedulerWrite({}, { level: 'low' })
+    expect(committed).toBe(true)
+    expect(append).toHaveBeenCalledTimes(1)
+    expect(schedulerMarkChannel()).toBe('ready')
   })
 
   it('probes once, then short-circuits (no import per step)', async () => {

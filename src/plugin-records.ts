@@ -83,19 +83,33 @@ let available: boolean | undefined
  * structural interface below is the contract.
  * @returns the append function, or undefined when unreachable.
  */
+/**
+ * Host packages that may carry `appendPluginRecord`, in preference order.
+ *
+ * 0.3.0-rc.1 moved the export out of `@deepseek-ai/dsh-session` into the split
+ * `@deepseek-ai/dsh-session-store`; older lines only export it from the former,
+ * so both are tried and the first hit is cached. A miss on either specifier is
+ * non-fatal: the channel stays best-effort.
+ */
+const RECORDS_SPECIFIERS = ['@deepseek-ai/dsh-session-store', '@deepseek-ai/dsh-session'] as const
+
 async function loadAppendPluginRecord(): Promise<AppendPluginRecord | undefined> {
   if (recordsModule !== undefined) return recordsModule.appendPluginRecord
-  try {
-    const specifier = '@deepseek-ai/dsh-session'
-    const namespace = await import(/* @vite-ignore */ specifier) as { appendPluginRecord?: AppendPluginRecord }
-    recordsModule = namespace
-    return typeof namespace.appendPluginRecord === 'function' ? namespace.appendPluginRecord : undefined
-  } catch {
-    // Unreachable on this host line: remember the miss so every later write
-    // short-circuits instead of retrying the import per step.
-    recordsModule = {}
-    return undefined
+  for (const specifier of RECORDS_SPECIFIERS) {
+    try {
+      const namespace = await import(/* @vite-ignore */ specifier) as { appendPluginRecord?: AppendPluginRecord }
+      if (typeof namespace.appendPluginRecord === 'function') {
+        recordsModule = namespace
+        return namespace.appendPluginRecord
+      }
+    } catch {
+      // Not installed on this host line — fall through to the next candidate.
+    }
   }
+  // Unreachable on this host line: remember the miss so every later write
+  // short-circuits instead of retrying the import per step.
+  recordsModule = {}
+  return undefined
 }
 
 /**
