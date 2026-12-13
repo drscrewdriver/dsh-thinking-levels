@@ -23,7 +23,7 @@ const CHECK = process.argv.includes("--check");
 // 只扫会影响产物/源码的目录；scripts 自己不扫，测试目录不扫（断言不得被自愈掩盖）。
 const SKIP = new Set(["node_modules", ".git", "scripts", "coverage", ".tmp", ".tempscript", "test", "tests", "__tests__", "test-dist", "runtime", "docs"]);
 const EXT = /\.(ts|tsx|js|mjs|cjs|jsx)$/;
-const LIT = /(STAR_VERSION\s*=\s*)([\"'])([^\"']*)\2/g;
+const LIT = /(STAR_VERSION\s*=\s*)(['"])([^'"]*)\2/g;
 
 const pkgPath = join(ROOT, "package.json");
 if (!existsSync(pkgPath)) {
