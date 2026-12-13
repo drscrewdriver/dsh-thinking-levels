@@ -1,5 +1,14 @@
 # Changelog
 
+## 4.14.3 (2026-12-13)
+
+**插件记录通道在 0.3 线上重新可用：先探分仓包再退回旧包。**
+
+- src/plugin-records.ts 的 loadAppendPluginRecord 改为依次尝试 @deepseek-ai/dsh-session-store → @deepseek-ai/dsh-session，命中即缓存。
+- 两条都缺时仍走原 unavailable — scheduler writes stay unmarked 分支，不新抛。
+- 声明面：engines 抬到 <0.4.0-0，7 条枚举 peer 追加 0.3.0-rc.1，manifest 同抬。
+- 验证：候选表只留 dsh-session → prefers the split store package 断言红（expected false to be true）；还原 8 passed。
+
 ## Unreleased
 
 ## 4.14.2 (2026-12-13)
