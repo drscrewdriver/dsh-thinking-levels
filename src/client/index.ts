@@ -312,6 +312,10 @@ export function apply(ctx: ClientContext): void {
         // The plugin's own settings face: the chip reads the configured
         // level as the user-intent source (issue #5).
         tlScope: scopeOf === undefined ? undefined : tlSettingsScopeOf(scopeOf) as never,
+        // The host `subagent` settings namespace (maximum recursion depth and
+        // subagent parallelism): a handle for an unserved namespace reports
+        // `unavailable` forever, which is the limits row's capability gate.
+        subagentScope: scopeOf?.('subagent') as never,
         // Issue #11: the level the last request ACTUALLY carried. The host's
         // `modelSelection.next` (what the directory exposes as `current`) is the
         // user's intent — with `auto` selected it stays `'auto'` forever, so the

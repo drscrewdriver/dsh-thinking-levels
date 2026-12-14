@@ -46,6 +46,8 @@ import { orderEffortsForSlider } from '../thinking-level.ts'
 import { CONTEXT_WINDOW_PRESETS, formatContextWindow, validateContextWindow } from '../context-window.ts'
 import { TeamModeRow } from './team-mode-row.tsx'
 import type { TeamSwitchFace } from './team-mode-row.tsx'
+import { SubagentLimitsRow } from './subagent-limits-row.tsx'
+import type { SubagentLimitsSection } from './subagent-limits-row.tsx'
 
 /** The official DeepSeek provider route owned by the llm-deepseek adapter. */
 const DEEPSEEK_PROVIDER = 'deepseek-official'
@@ -126,6 +128,12 @@ export interface ModelPanelInjected {
    * hides it (src/client/team-mode-row.tsx owns the gate).
    */
   team?: TeamSwitchFace
+  /**
+   * The host `subagent` config form (maximum recursion depth / subagent
+   * parallelism). Absent when the host has no settings channel; a handle for
+   * an unserved namespace reports `unavailable` — both hide the limits row.
+   */
+  subagentScope?: SettingsScope<SubagentLimitsSection>
 }
 
 /** Full props: the injected face + the session standard seat + locale copy. */
@@ -405,6 +413,15 @@ const errorBannerStyle: CSSProperties = {
   fontSize: '11px',
 }
 
+const toastStyle: CSSProperties = {
+  padding: '6px 8px',
+  borderRadius: '6px',
+  background: 'var(--dsw-alias-interactive-bg-hover-danger)',
+  color: 'var(--dsw-alias-state-error-primary)',
+  fontSize: '11px',
+  lineHeight: '16px',
+}
+
 /* ── helpers over the settings user layer ──────────────────────────────── */
 
 /** The user-layer `providers` value of the llm-pi-ai namespace, when present. */
@@ -486,7 +503,7 @@ function stopIndexOf(value: number | undefined): number {
  */
 export function ModelPanel({
   directory, piAiScope, deepseekScope, tlScope, sessionId, lastEffectiveEffort, t,
-  team, locked, useProjection, useSession, useSessions,
+  team, subagentScope, locked, useProjection, useSession, useSessions,
 }: ModelPanelProps): JSX.Element {
   const state = useSyncExternalStore(
     listener => directory?.store.subscribe(listener) ?? (() => {}),
@@ -527,6 +544,10 @@ export function ModelPanel({
   const [raw, setRaw] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  // Panel-local transient toast: the limits row's failed writes surface here
+  // and auto-dismiss, never leaving an optimistic value on screen.
+  const [toast, setToast] = useState<{ seq: number; text: string } | null>(null)
+  const toastSeq = useRef(0)
   // Popup filter query (issue #3: the official popup's search must survive
   // the takeover; the threshold `> 4` mirrors the shipped selector's rule).
   const [query, setQuery] = useState('')
@@ -545,7 +566,22 @@ export function ModelPanel({
     setEditing(null)
     setError(null)
     setQuery('')
+    setToast(null)
   }, [])
+
+  /** Report one limits-row write failure through the panel toast. */
+  const reportFailure = useCallback((text: string): void => {
+    toastSeq.current += 1
+    setToast({ seq: toastSeq.current, text })
+  }, [])
+
+  useEffect(() => {
+    if (toast === null) return
+    const timer = setTimeout(() => {
+      setToast(current => (current?.seq === toast.seq ? null : current))
+    }, 4000)
+    return () => { clearTimeout(timer) }
+  }, [toast])
 
   useEffect(() => {
     if (!open) return
@@ -1044,6 +1080,19 @@ export function ModelPanel({
                 useSessions={useSessions}
                 t={t}
               />
+              {/* The subagent delegation limits row: same fixed footer, right
+                  below the agent-team row; it owns its capability gate. */}
+              <SubagentLimitsRow
+                scope={subagentScope}
+                locked={locked}
+                t={t}
+                reportFailure={reportFailure}
+              />
+              {toast !== null && (
+                <div key={toast.seq} role="status" data-model-toast={toast.seq} style={toastStyle}>
+                  {toast.text}
+                </div>
+              )}
               {directory !== undefined && state.error !== null && <div style={errorBannerStyle} role="status">{state.error}</div>}
             </div>
           </>

@@ -107,6 +107,7 @@ interface InstanceFace {
 /** Extra seat surfaces: the team write face and the session standard hooks. */
 interface SeatExtras {
   team?: { setEnabled: (sessionId: string, enabled: boolean) => Promise<string | null> }
+  subagentScope?: unknown
   useProjection?: (key: string) => unknown
   useSession?: (select: (session: { subagent?: unknown }) => unknown) => unknown
   useSessions?: (select: (state: { byId?: Record<string, { origin?: string }> }) => unknown) => unknown
@@ -331,5 +332,77 @@ describe('ModelPanel agent-team footer', () => {
     const trigger = find(renderer, { 'aria-haspopup': 'dialog' })
     act(() => { (trigger.props.onClick as () => void)() })
     expect(json(renderer)).not.toContain('panel.team.label')
+  })
+})
+
+/**
+ * The subagent delegation-limits row: the same fixed footer, directly below
+ * the agent-team row. Its capability gate is the `subagent` namespace handle;
+ * failed writes surface through the panel toast.
+ */
+describe('ModelPanel subagent-limits footer', () => {
+  function limitsScope(value: unknown, accepted = true): unknown {
+    const snapshot = { status: 'ready', value, revision: 2, writable: true, base: value, user: {}, mode: 'host' }
+    return {
+      getSnapshot: () => snapshot,
+      subscribe: () => () => {},
+      set: () => Promise.resolve(accepted),
+      unset: () => Promise.resolve(true),
+    }
+  }
+  const teamStub = { setEnabled: () => Promise.resolve(null) }
+  const flush = async (): Promise<void> => {
+    await act(async () => { for (let i = 0; i < 6; i += 1) await Promise.resolve() })
+  }
+
+  it('renders the two limit cells right below the agent-team row', () => {
+    const renderer = renderPanel('auto', { level: 'auto' }, {
+      team: teamStub,
+      useProjection: (key: string) => (key === 'agentTeam' ? { enabled: true } : undefined),
+      useSession: () => false,
+      useSessions: () => false,
+      subagentScope: limitsScope({ maxDepth: 3, maxActiveSubagents: 8 }),
+    })
+    const trigger = find(renderer, { 'aria-haspopup': 'dialog' })
+    act(() => { (trigger.props.onClick as () => void)() })
+    const text = json(renderer)
+    expect(text).toContain('panel.team.label')
+    expect(text).toContain('subagentMaxDepth')
+    expect(text).toContain('subagentMaxActive')
+    expect(text.indexOf('panel.team.label')).toBeLessThan(text.indexOf('subagentMaxDepth'))
+    expect(text.indexOf('Provider One')).toBeLessThan(text.indexOf('subagentMaxDepth'))
+    expect(text).toContain('"data-limit-value":"3"')
+    expect(text).toContain('"data-limit-value":"8"')
+  })
+
+  it('keeps the footer unchanged when the host serves no subagent namespace', () => {
+    const renderer = renderPanel('auto', { level: 'auto' }, {
+      team: teamStub,
+      useProjection: (key: string) => (key === 'agentTeam' ? { enabled: true } : undefined),
+      useSession: () => false,
+      useSessions: () => false,
+    })
+    const trigger = find(renderer, { 'aria-haspopup': 'dialog' })
+    act(() => { (trigger.props.onClick as () => void)() })
+    expect(json(renderer)).not.toContain('subagentMaxDepth')
+  })
+
+  it('shows a failed limits write through the panel toast', async () => {
+    const renderer = renderPanel('auto', { level: 'auto' }, {
+      subagentScope: limitsScope({ maxDepth: 2, maxActiveSubagents: 4 }, false),
+    })
+    const trigger = find(renderer, { 'aria-haspopup': 'dialog' })
+    act(() => { (trigger.props.onClick as () => void)() })
+    act(() => { (find(renderer, { 'data-limit-field': 'maxDepth' }).props.onClick as () => void)() })
+    const slider = find(renderer, { 'data-limit-slider': 'maxDepth' })
+    act(() => {
+      (slider.props.onInput as (event: { currentTarget: { value: string } }) => void)({ currentTarget: { value: '4' } })
+    })
+    act(() => { (find(renderer, { 'data-limit-slider': 'maxDepth' }).props.onPointerUp as () => void)() })
+    await flush()
+    const text = json(renderer)
+    expect(text).toContain('saveFailed')
+    expect(text).toContain('"data-model-toast":1')
+    expect(text).toContain('"data-limit-readout":"maxDepth"},"children":["2"]')
   })
 })

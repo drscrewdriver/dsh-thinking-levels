@@ -1,5 +1,15 @@
 # Changelog
 
+## 4.15.0 (2026-12-14)
+
+**接管模型菜单页脚新增「子智能体限制」行：最大递归深度与子智能体并行数量上限，紧跟智能体团队协作行之下。**
+
+- 位置：插件自己重画的 `ModelPanel` 固定页脚里，`TeamModeRow` 之后（不动宿主仓）。左右两等分数字格：左「最大递归深度」、右「子智能体并行数量上限」，各显示当前生效值。
+- 交互：点任一数字格在下方展开滑条（互斥，再点收起）；深度 0–5、并行 1–16（设置页仍可填更大值）；拖动只改本地草稿，`pointerup` 或范围键 `keyup` 才提交一次 `ConfigForm.set`（带宿主修订栅栏）；失败走面板 toast 并回滚到权威快照；存量越界值原样显示、展开只钳制滑条不写回。
+- 通道：`subagent` 命名空间经现有 `configForms` 世代腰读取（`scopeOf('subagent')`），Host 未服务该命名空间（`status !== 'ready'` 或有效整数缺失）时整行不渲染。
+- 文案：10 语补齐 `subagentMaxDepth` / `subagentMaxActive` / `saveFailed` 三键；样式只用 `var(--dsw-*)` 内联令牌。
+- 验证：`npm run typecheck` 0、`npm run lint` 0、vitest 31 文件 515 例全绿（新增 `tests/subagent-limits-row.spec.tsx` 13 例 + `tests/model-panel.spec.tsx` 3 例 + `tests/settings-seat.spec.ts` 接线断言）；`deepseek-harness` 工作树零改动。
+
 ## 4.14.4 (2026-12-14)
 
 **重打 4.14.4：4.14.3 的 tag CI 因 lockfile 未随 peer 声明重生而红。**

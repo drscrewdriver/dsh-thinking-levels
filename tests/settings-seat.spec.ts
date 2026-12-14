@@ -272,8 +272,11 @@ describe('config-form contract (declarative settings, family shared tab)', () =>
     const face = (options['inject'] as (sessionId: string) => Record<string, unknown>)('session-1')
     // The seat gate probes the own namespace once before registering, and the
     // face re-reads it: the modern entry id appears on both sides of the pair.
-    expect(forms).toEqual(['dsh-thinking-levels', 'llm-pi-ai', 'llm-deepseek', 'dsh-thinking-levels'])
-    expect(Object.keys(face).sort()).toEqual(['deepseekScope', 'directory', 'lastEffectiveEffort', 'piAiScope', 'team', 'tlScope'])
+    expect(forms).toEqual(['dsh-thinking-levels', 'llm-pi-ai', 'llm-deepseek', 'dsh-thinking-levels', 'subagent'])
+    expect(Object.keys(face).sort()).toEqual(['deepseekScope', 'directory', 'lastEffectiveEffort', 'piAiScope', 'subagentScope', 'team', 'tlScope'])
+    // The limits row reads the host `subagent` namespace through the same
+    // generation waist; an unserved namespace reports unavailable in the row.
+    expect(face['subagentScope']).toMatchObject({ entryId: 'subagent' })
     expect(face['directory']).toMatchObject({ sessionId: 'session-1' })
     // No projection channel in this fixture: the key degrades to undefined
     // rather than throwing (a thrown inject would abdicate the seat).
