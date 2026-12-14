@@ -75,6 +75,8 @@ jobs:
           pnpm run typecheck
           pnpm run lint
           pnpm test
+          pnpm run bdd:check
+          pnpm run test:shadow
           pnpm run build
 
       # ④ 入包清单断言（防漏文件 / 防发错来源）

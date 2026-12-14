@@ -1,0 +1,157 @@
+{
+  "$schema": "bdd-shadow/1",
+  "repo": "dsh-thinking-levels",
+  "srcRoots": [
+    "src"
+  ],
+  "extensions": [
+    ".ts",
+    ".tsx",
+    ".js",
+    ".mjs",
+    ".cjs"
+  ],
+  "expect": {
+    "files": 34,
+    "mirrors": 34,
+    "anchors": 156
+  },
+  "mirrors": [
+    {
+      "src": "src/auto-schedule-projection.ts",
+      "mirror": "bdd/src/auto-schedule-projection.feature"
+    },
+    {
+      "src": "src/billing-projection.ts",
+      "mirror": "bdd/src/billing-projection.feature"
+    },
+    {
+      "src": "src/client/card.tsx",
+      "mirror": "bdd/src/client/card.feature"
+    },
+    {
+      "src": "src/client/compaction-policy-ui.tsx",
+      "mirror": "bdd/src/client/compaction-policy-ui.feature"
+    },
+    {
+      "src": "src/client/compaction-policy.ts",
+      "mirror": "bdd/src/client/compaction-policy.feature"
+    },
+    {
+      "src": "src/client/context-ring.tsx",
+      "mirror": "bdd/src/client/context-ring.feature"
+    },
+    {
+      "src": "src/client/effort-slider.tsx",
+      "mirror": "bdd/src/client/effort-slider.feature"
+    },
+    {
+      "src": "src/client/effort-sync-ui.tsx",
+      "mirror": "bdd/src/client/effort-sync-ui.feature"
+    },
+    {
+      "src": "src/client/effort-sync.ts",
+      "mirror": "bdd/src/client/effort-sync.feature"
+    },
+    {
+      "src": "src/client/effort-trace.tsx",
+      "mirror": "bdd/src/client/effort-trace.feature"
+    },
+    {
+      "src": "src/client/family-tab.tsx",
+      "mirror": "bdd/src/client/family-tab.feature"
+    },
+    {
+      "src": "src/client/guide-steps.ts",
+      "mirror": "bdd/src/client/guide-steps.feature"
+    },
+    {
+      "src": "src/client/guide.tsx",
+      "mirror": "bdd/src/client/guide.feature"
+    },
+    {
+      "src": "src/client/index.ts",
+      "mirror": "bdd/src/client/index.feature"
+    },
+    {
+      "src": "src/client/locales.ts",
+      "mirror": "bdd/src/client/locales.feature"
+    },
+    {
+      "src": "src/client/model-panel.tsx",
+      "mirror": "bdd/src/client/model-panel.feature"
+    },
+    {
+      "src": "src/client/projection-value.ts",
+      "mirror": "bdd/src/client/projection-value.feature"
+    },
+    {
+      "src": "src/client/sampling-ui.tsx",
+      "mirror": "bdd/src/client/sampling-ui.feature"
+    },
+    {
+      "src": "src/client/scope-face.ts",
+      "mirror": "bdd/src/client/scope-face.feature"
+    },
+    {
+      "src": "src/client/star-row-copy.ts",
+      "mirror": "bdd/src/client/star-row-copy.feature"
+    },
+    {
+      "src": "src/client/subagent-limits-row.tsx",
+      "mirror": "bdd/src/client/subagent-limits-row.feature"
+    },
+    {
+      "src": "src/client/team-mode-row.tsx",
+      "mirror": "bdd/src/client/team-mode-row.feature"
+    },
+    {
+      "src": "src/client/whale-mascot.ts",
+      "mirror": "bdd/src/client/whale-mascot.feature"
+    },
+    {
+      "src": "src/context-window.ts",
+      "mirror": "bdd/src/context-window.feature"
+    },
+    {
+      "src": "src/index.ts",
+      "mirror": "bdd/src/index.feature"
+    },
+    {
+      "src": "src/model-effort-catalog.ts",
+      "mirror": "bdd/src/model-effort-catalog.feature"
+    },
+    {
+      "src": "src/plugin-records.ts",
+      "mirror": "bdd/src/plugin-records.feature"
+    },
+    {
+      "src": "src/price-catalog.ts",
+      "mirror": "bdd/src/price-catalog.feature"
+    },
+    {
+      "src": "src/session-events.ts",
+      "mirror": "bdd/src/session-events.feature"
+    },
+    {
+      "src": "src/settings-read.ts",
+      "mirror": "bdd/src/settings-read.feature"
+    },
+    {
+      "src": "src/strict-step-schedule.ts",
+      "mirror": "bdd/src/strict-step-schedule.feature"
+    },
+    {
+      "src": "src/takeover-sync.ts",
+      "mirror": "bdd/src/takeover-sync.feature"
+    },
+    {
+      "src": "src/thinking-level.ts",
+      "mirror": "bdd/src/thinking-level.feature"
+    },
+    {
+      "src": "src/tui-command.ts",
+      "mirror": "bdd/src/tui-command.feature"
+    }
+  ]
+}
