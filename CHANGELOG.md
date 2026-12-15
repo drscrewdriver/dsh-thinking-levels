@@ -1,5 +1,14 @@
 # Changelog
 
+## 4.16.0-rc.19 (2026-12-15)
+
+**BDD/TDD 接线：bdd:check 与 test:shadow 进入发布门禁**
+
+- 接线：`scripts/test-shadow.mjs` + `scripts/test-shadow.allow.json` 入库，`package.json` 增 `bdd:gen`/`bdd:check`/`test:shadow` 三条脚本并把 `bdd` 纳入发布文件清单。
+- CI 门禁：`ci.yml` 与 `release.yml` 在 typecheck/lint/test 之后强制跑 `bdd:check` 与 `test:shadow`（34 镜像与 34 源 1:1、未引用清单为空）。
+- 模型可见行为不变；从本版起镜像漂移或未引用源文件都会让发布链变红。
+- 验证：bdd:check 34/34 up to date、test:shadow 34/34 referenced、vitest 全绿、typecheck/lint/build 全 0。
+
 ## 4.16.0-rc.18 (2026-12-15)
 
 **客户端缺口补测 B：未引用客户端文件的其余批**
