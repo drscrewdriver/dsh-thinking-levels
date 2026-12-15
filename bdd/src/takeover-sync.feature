@@ -5,7 +5,7 @@
 # @bdd-anchor: PiAiModelRow
 # @bdd-anchor: PiAiProviderProfile
 # @bdd-anchor: PiAiSection
-# @bdd-hash: f90bedf76bbe
+# @bdd-hash: dc74a6b496c0
 
 Feature: takeover-sync
   作为本仓维护者

@@ -159,7 +159,7 @@ function extractAnchors(text, src) {
 const STAR_LITERAL = /(STAR_VERSION\s*=\s*)(['"])[^'"]*\2/g;
 
 export function normalizeForHash(text) {
-  return text.replace(STAR_LITERAL, "$1'<ver>'");
+  return text.replace(/\r\n/g, '\n').replace(STAR_LITERAL, "$1'<ver>'");
 }
 
 function contentTypeName(src) {

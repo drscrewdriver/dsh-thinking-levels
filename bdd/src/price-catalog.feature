@@ -5,7 +5,7 @@
 # @bdd-anchor: PricingSource
 # @bdd-anchor: Tier
 # @bdd-anchor: CustomPrices
-# @bdd-hash: 81a94d2d010c
+# @bdd-hash: a602bf5ac4ea
 
 Feature: price-catalog
   作为本仓维护者

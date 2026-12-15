@@ -5,7 +5,7 @@
 # @bdd-anchor: LegacyConfig
 # @bdd-anchor: DEFAULT_CONFIG
 # @bdd-anchor: readVolatile
-# @bdd-hash: 05cd6b106d88
+# @bdd-hash: 7510959d378a
 
 Feature: index
   作为本仓维护者

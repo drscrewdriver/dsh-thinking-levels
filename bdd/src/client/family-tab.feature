@@ -3,7 +3,7 @@
 # @bdd-anchor: FamilySectionInjected
 # @bdd-anchor: FamilySettingsSectionProps
 # @bdd-anchor: FamilySettingsSection
-# @bdd-hash: 6f5ba4f1fe00
+# @bdd-hash: a2d809f9632b
 
 Feature: client/family-tab
   作为本仓维护者

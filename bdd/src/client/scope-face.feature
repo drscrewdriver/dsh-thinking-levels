@@ -1,6 +1,6 @@
 # @bdd-source: src/client/scope-face.ts
 # @bdd-anchor: SettingsScope
-# @bdd-hash: 947613afe6aa
+# @bdd-hash: 4e85a4d92328
 
 Feature: client/scope-face
   作为本仓维护者

@@ -5,7 +5,7 @@
 # @bdd-anchor: pickAgentLevel
 # @bdd-anchor: STANDARD_LEVELS
 # @bdd-anchor: isEffortId
-# @bdd-hash: b772fdcb1410
+# @bdd-hash: dcda3a659d6d
 
 Feature: thinking-level
   作为本仓维护者

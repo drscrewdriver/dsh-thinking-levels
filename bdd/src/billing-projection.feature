@@ -5,7 +5,7 @@
 # @bdd-anchor: PRICE_CATALOG
 # @bdd-anchor: CATALOG_VERSION
 # @bdd-anchor: Billed
-# @bdd-hash: 6a72feceac9b
+# @bdd-hash: 55ea6edbe60f
 
 Feature: billing-projection
   作为本仓维护者
