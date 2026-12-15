@@ -5,7 +5,7 @@
 # @bdd-anchor: toolSampleOf
 # @bdd-anchor: recentToolCalls
 # @bdd-anchor: failureSignalOf
-# @bdd-hash: dce0c7aeb3d6
+# @bdd-hash: 66fdeaaa9e6f
 
 Feature: session-events
   作为本仓维护者

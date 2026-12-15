@@ -1,7 +1,7 @@
 # @bdd-source: src/client/whale-mascot.ts
 # @bdd-anchor: WHALE_RUN_STRIP_SRC
 # @bdd-anchor: WHALE_RUN_STRIP
-# @bdd-hash: 045b5621f906
+# @bdd-hash: e48317be2571
 
 Feature: client/whale-mascot
   作为本仓维护者

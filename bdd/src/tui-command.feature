@@ -5,7 +5,7 @@
 # @bdd-anchor: ThinkCommandDeps
 # @bdd-anchor: clip
 # @bdd-anchor: renderLines
-# @bdd-hash: eb1253fd27cc
+# @bdd-hash: eb53141b6093
 
 Feature: tui-command
   作为本仓维护者

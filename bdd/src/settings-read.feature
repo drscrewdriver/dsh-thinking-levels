@@ -5,7 +5,7 @@
 # @bdd-anchor: normalizeDescriptors
 # @bdd-anchor: describeSettings
 # @bdd-anchor: readSection
-# @bdd-hash: fbfc826949a2
+# @bdd-hash: 64149df595ee
 
 Feature: settings-read
   作为本仓维护者
