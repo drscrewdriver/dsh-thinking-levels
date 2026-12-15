@@ -1,5 +1,14 @@
 # Changelog
 
+## 4.16.0-rc.20 (2026-12-15)
+
+**CRLF 归一化：镜像指纹与检出换行解耦**
+
+- `normalizeForHash` 在取 `@bdd-hash` 前把 CRLF 归一成 LF；生成器与锚点测试同步改动，检出换行不再影响指纹。
+- 按新规则重算 8 个 CRLF 源文件的镜像指纹（其余 12 个已在 rc.16 按提交字节对齐，无变化）；`tests/bdd-anchors.spec.ts` 的 hash pin 随之更新。
+- 模型可见行为不变；此后任何检出（Windows CRLF / Linux LF）跑 `bdd:check` 与锚点测试结果一致。
+- 验证：bdd:check 34/34 up to date、test:shadow 34/34 referenced、锚点 4 条断言全绿、typecheck/lint/build 全 0。
+
 ## 4.16.0-rc.19 (2026-12-15)
 
 **BDD/TDD 接线：bdd:check 与 test:shadow 进入发布门禁**
