@@ -1,5 +1,13 @@
 # Changelog
 
+## 4.16.0-rc.11 (2026-12-15)
+
+**BDD 镜像批 11/15：2 个源文件的影子镜像**
+
+- 批 11/15：`src/client/subagent-limits-row.tsx`、`src/client/team-mode-row.tsx` 生成对应的 `bdd/*.feature` 影子镜像（导出锚点 + 源码指纹头）。
+- 运行时行为不变；`bdd:check` 仍未接线（34 个镜像齐后由 rc.19 一次接入）。
+- 验证：本批 `--src` 重生成 `git diff --exit-code` 为空；typecheck/lint/test/build 全 0。
+
 ## 4.16.0-rc.10 (2026-12-15)
 
 **BDD 镜像批 10/15：2 个源文件的影子镜像**
