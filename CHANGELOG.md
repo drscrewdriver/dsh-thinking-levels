@@ -1,5 +1,13 @@
 # Changelog
 
+## 4.16.0-rc.1 (2026-12-15)
+
+**BDD 镜像批 1/15：排期与计费投影的影子镜像**
+
+- 批 1/15：`src/auto-schedule-projection.ts`、`src/billing-projection.ts` 生成 `bdd/src/*.feature` 影子镜像（导出锚点 + 源码指纹头）。
+- 运行时行为不变；`bdd:check` 仍未接线（34 个镜像齐后由 rc.19 一次接入）。
+- 验证：本批 `--src` 重生成 `git diff --exit-code` 为空；typecheck/lint/test/build 全 0。
+
 ## 4.16.0-rc.0 (2026-12-15)
 
 **发布链重拆起点：BDD 影子生成器与 34 项清单先行落地，不改运行时行为。**
