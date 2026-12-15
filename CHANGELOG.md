@@ -1,5 +1,14 @@
 # Changelog
 
+## 4.15.1-rc.1 (2026-12-15)
+
+**BDD 影子镜像与 TDD 补测：34 个源文件生成 Gherkin 镜像，8 个未引用客户端文件补上测试。**
+
+- 新增 `bdd/`（34 个 `.feature` 镜像）、`scripts/gen-bdd-shadow.mjs`、`scripts/test-shadow.mjs` 与 `scripts/bdd-shadow.json` 清单；`bdd:gen` / `bdd:check` / `test:shadow` 入 `package.json`，`bdd` 进入发布文件清单。
+- 新增 `tests/bdd-anchors.spec.ts` 的 4 条锚点断言（清单 1:1、镜像头合法、哈希一致、无孤儿）与 `tests/gap-client-a.spec.tsx` / `tests/gap-client-b.spec.tsx`，补测 8 个未引用客户端文件。
+- 星标卡下载数与评级数据刷新。
+- 验证：`npm run typecheck`、`npm run lint`、`npm test`、`npm run bdd:check`、`npm run test:shadow`、`npm run build` 全 0。
+
 ## 4.15.0 (2026-12-14)
 
 **接管模型菜单页脚新增「子智能体限制」行：最大递归深度与子智能体并行数量上限，紧跟智能体团队协作行之下。**
