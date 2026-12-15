@@ -67,7 +67,7 @@ function walkFeatureFiles(dir: string, out: string[] = []): string[] {
 }
 
 function normalizeForHash(text: string): string {
-  return text.replace(/(STAR_VERSION\s*=\s*)(['"])[^'"]*\2/g, "$1'<ver>'");
+  return text.replace(/\r\n/g, '\n').replace(/(STAR_VERSION\s*=\s*)(['"])[^'"]*\2/g, "$1'<ver>'");
 }
 
 function shortHash(text: string): string {

@@ -5,7 +5,7 @@
 # @bdd-anchor: traceRows
 # @bdd-anchor: TraceSummary
 # @bdd-anchor: summarize
-# @bdd-hash: 904cc667e2c0
+# @bdd-hash: 0d023aec93b1
 
 Feature: client/effort-trace
   作为本仓维护者

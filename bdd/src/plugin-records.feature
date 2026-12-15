@@ -5,7 +5,7 @@
 # @bdd-anchor: schedulerWriteOf
 # @bdd-anchor: schedulerMarkChannel
 # @bdd-anchor: resetSchedulerMarkChannel
-# @bdd-hash: 4446ba469dd3
+# @bdd-hash: 8840596c9dcb
 
 Feature: plugin-records
   作为本仓维护者

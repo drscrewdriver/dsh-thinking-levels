@@ -5,7 +5,7 @@
 # @bdd-anchor: AutoScheduleState
 # @bdd-anchor: foldTrace
 # @bdd-anchor: applyAutoSchedule
-# @bdd-hash: 3ec7e0cd718a
+# @bdd-hash: 7df06cdef9db
 
 Feature: auto-schedule-projection
   作为本仓维护者

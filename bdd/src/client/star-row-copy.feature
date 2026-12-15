@@ -1,6 +1,6 @@
 # @bdd-source: src/client/star-row-copy.ts
 # @bdd-anchor: mountStarRow
-# @bdd-hash: 38ac0bde0712
+# @bdd-hash: 365ba031bb73
 
 Feature: client/star-row-copy
   作为本仓维护者
