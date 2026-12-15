@@ -1,6 +1,6 @@
 {
   "name": "dsh-thinking-levels",
-  "version": "4.16.0-rc.11",
+  "version": "4.16.0-rc.12",
   "publishConfig": {
     "registry": "https://registry.npmjs.org",
     "access": "public",
