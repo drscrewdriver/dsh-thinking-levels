@@ -45,7 +45,8 @@
     "CHANGELOG.ru.md",
     "CHANGELOG.es.md",
     "CHANGELOG.pt.md",
-    "locale"
+    "locale",
+    "bdd"
   ],
   "main": "lib/index.js",
   "types": "lib/index.d.ts",
@@ -138,7 +139,10 @@
     "lint": "eslint src tests",
     "test": "vitest run",
     "check:version": "node scripts/star-version.mjs --check",
-    "prebuild": "node scripts/star-version.mjs"
+    "prebuild": "node scripts/star-version.mjs",
+    "bdd:gen": "node scripts/gen-bdd-shadow.mjs --all",
+    "bdd:check": "node scripts/gen-bdd-shadow.mjs --check",
+    "test:shadow": "node scripts/test-shadow.mjs --check"
   },
   "license": "MIT",
   "dsh": {
