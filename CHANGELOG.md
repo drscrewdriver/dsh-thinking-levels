@@ -1,5 +1,13 @@
 # Changelog
 
+## 4.16.0-rc.15 (2026-12-15)
+
+**BDD 镜像批 15/15：3 个源文件的影子镜像**
+
+- 批 15/15：`src/takeover-sync.ts`、`src/thinking-level.ts`、`src/tui-command.ts` 生成对应的 `bdd/*.feature` 影子镜像（导出锚点 + 源码指纹头）。
+- 运行时行为不变；`bdd:check` 仍未接线（34 个镜像齐后由 rc.19 一次接入）。
+- 验证：本批 `--src` 重生成 `git diff --exit-code` 为空；typecheck/lint/test/build 全 0。
+
 ## 4.16.0-rc.14 (2026-12-15)
 
 **BDD 镜像批 14/15：3 个源文件的影子镜像**
