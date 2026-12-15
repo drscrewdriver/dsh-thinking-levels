@@ -1,5 +1,13 @@
 # Changelog
 
+## 4.16.0-rc.0 (2026-12-15)
+
+**发布链重拆起点：BDD 影子生成器与 34 项清单先行落地，不改运行时行为。**
+
+- 新增 `scripts/gen-bdd-shadow.mjs`（Gherkin 影子生成/校验/按源生成）与 `scripts/bdd-shadow.json`（34 个源文件的完整清单，`expect.files/mirrors`=34）。本版只有生成器与清单，镜像文件按后续批次逐版加入，`bdd:check` 尚未接线。
+- 运行时行为与 4.15.1 相同：模型可见能力无变化，`engines.dsh` 仍是 `>=0.1.0-rc.8 <0.4.0-0`。
+- 验证：`npm run typecheck`、`npm run lint`、`npm test`、`npm run build` 全 0。
+
 ## 4.15.0 (2026-12-14)
 
 **接管模型菜单页脚新增「子智能体限制」行：最大递归深度与子智能体并行数量上限，紧跟智能体团队协作行之下。**
