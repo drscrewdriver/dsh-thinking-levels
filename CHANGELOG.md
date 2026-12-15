@@ -1,5 +1,13 @@
 # Changelog
 
+## 4.16.0-rc.13 (2026-12-15)
+
+**BDD 镜像批 13/15：3 个源文件的影子镜像**
+
+- 批 13/15：`src/model-effort-catalog.ts`、`src/plugin-records.ts`、`src/price-catalog.ts` 生成对应的 `bdd/*.feature` 影子镜像（导出锚点 + 源码指纹头）。
+- 运行时行为不变；`bdd:check` 仍未接线（34 个镜像齐后由 rc.19 一次接入）。
+- 验证：本批 `--src` 重生成 `git diff --exit-code` 为空；typecheck/lint/test/build 全 0。
+
 ## 4.16.0-rc.12 (2026-12-15)
 
 **BDD 镜像批 12/15：3 个源文件的影子镜像**
