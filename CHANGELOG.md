@@ -1,5 +1,14 @@
 # Changelog
 
+## 4.16.0 (2026-12-15)
+
+**BDD 影子镜像与 TDD 缺口覆盖转入正式线**
+
+- 4.16.0 稳定版：把 rc.0–rc.20 的全部 BDD/TDD/lint 成果转为正式线（34 镜像与清单、锚点测试、客户端缺口补测、`bdd:check`/`test:shadow` 门禁、CRLF 归一化）。
+- 相对 4.15.1 新增：`scripts/gen-bdd-shadow.mjs`、`scripts/bdd-shadow.json`、`scripts/test-shadow.mjs` 与 allow 清单、`tests/bdd-anchors.spec.ts`、`tests/gap-client-a/b.spec.tsx`；CI 与 release 在 typecheck/lint/test 后强制跑 bdd 两项门禁。
+- 模型可见行为与 4.15.1 一致（无功能改动），`engines.dsh` 仍为 `>=0.1.0-rc.8 <0.4.0-0`。
+- 验证：typecheck/lint/vitest 519 例/bdd:check 34:34/test:shadow 34:34/build 全 0。
+
 ## 4.16.0-rc.20 (2026-12-15)
 
 **CRLF 归一化：镜像指纹与检出换行解耦**
