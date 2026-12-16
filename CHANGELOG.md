@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.16.1 (2026-12-16)
+
+- 宿主 0.3.0-rc.2：7 条 host peer 枚举尾部补 `0.3.0-rc.2`（dsh-api-remotes、dsh-api-session-controller、dsh-client-locale、dsh-client-ui-model-selection、dsh-client-ui-renderer、dsh-client-ui-settings、dsh-client-ui-slots）。
+
 ## 4.16.0 (2026-12-15)
 
 **BDD 影子镜像与 TDD 缺口覆盖转入正式线**
