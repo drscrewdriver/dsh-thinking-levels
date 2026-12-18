@@ -434,3 +434,113 @@ describe('per-model auto-apply from the catalog (4.13.3)', () => {
     expect(json(renderer)).toContain('card.capabilities.suggestedUnrecognized')
   })
 })
+
+/**
+ * 4.16.x: the sampling editor is the UI half of the transport's `sampling`
+ * table. The two new repeat-penalty keys must reach the
+ * `llm-openai-completions` scope as part of the WHOLE table (not a partial
+ * patch), so the transport's schema receives all six keys and unrelated rows
+ * survive the write.
+ */
+describe('sampling write path through the llm-openai-completions scope', () => {
+  interface MutableScope {
+    getSnapshot: () => unknown
+    subscribe: () => () => void
+    set: (field: string, value: unknown) => Promise<boolean>
+    unset: () => Promise<boolean>
+  }
+
+  /** A scope that mirrors accepted writes back into its snapshot, like the host. */
+  function acceptingScope(snapshot: { value: Record<string, unknown>; [key: string]: unknown }, writes: Write[]): MutableScope {
+    return {
+      getSnapshot: () => snapshot,
+      subscribe: () => () => {},
+      set: (field, value) => {
+        writes.push({ field, value })
+        snapshot.value = { ...snapshot.value, [field]: value }
+        return Promise.resolve(true)
+      },
+      unset: () => Promise.resolve(true),
+    }
+  }
+
+  function renderSamplingCard(initialSampling: Record<string, unknown> = {}): RendererFace & { writes: Write[] } {
+    const writes: Write[] = []
+    const snapshot = {
+      status: 'ready',
+      value: {
+        enabled: true,
+        providers: ['route'],
+        sampling: initialSampling,
+      },
+      revision: 1,
+      writable: true,
+      base: {},
+      user: {},
+      mode: 'host',
+    }
+    const piAi = piAiSnapshot('openai-completions', THINKING_MODEL) as {
+      user: { providers: { route: { baseURL?: string } } }
+    }
+    piAi.user.providers.route.baseURL = 'http://localhost/v1'
+    const element = createElement(ThinkingLevelsCard as never, {
+      t: identity,
+      scope: inertScope(tlSnapshot),
+      piAiScope: inertScope(piAi),
+      ocScope: acceptingScope(snapshot, writes),
+    } as never)
+    let renderer: RendererFace | undefined
+    act(() => { renderer = create(element) as unknown as RendererFace })
+    if (renderer === undefined) throw new Error('renderer not captured')
+    return Object.assign(renderer, { writes })
+  }
+
+  /** Type into the input whose label is this locale key, then blur to commit. */
+  function typeIntoField(renderer: RendererFace, labelKey: string, value: string): void {
+    const input = labelWithText(renderer, labelKey).findByType('input')
+    act(() => {
+      ;(input.props['onChange'] as (event: { currentTarget: { value: string } }) => void)({
+        currentTarget: { value },
+      })
+    })
+    // Re-query after the edit: the card re-renders on state change, and the
+    // blur handler must be the fresh one that sees the edited text.
+    const edited = labelWithText(renderer, labelKey).findByType('input')
+    act(() => { (edited.props['onBlur'] as () => void)() })
+  }
+
+  it('writes 1.05 / 0.3 as one whole sampling table and keeps unrelated rows', async () => {
+    const renderer = renderSamplingCard({ 'other/model': { temperature: 0.2 } })
+    openCapabilities(renderer)
+
+    typeIntoField(renderer, 'card.sampling.repetitionPenalty', '1.05')
+    await act(async () => { await Promise.resolve() })
+    typeIntoField(renderer, 'card.sampling.presencePenalty', '0.3')
+    await act(async () => { await Promise.resolve() })
+
+    const samplingWrites = renderer.writes.filter(write => write.field === 'sampling')
+    expect(samplingWrites).toHaveLength(2)
+    expect(samplingWrites[1].value).toEqual({
+      'other/model': { temperature: 0.2 },
+      'route/claude-x': { repetitionPenalty: 1.05, presencePenalty: 0.3 },
+    })
+  })
+
+  it('shows the new boxes and keeps the neutral 1.0 / 0.0 values on the write', async () => {
+    const renderer = renderSamplingCard({ 'route/claude-x': { repetitionPenalty: 1.05, presencePenalty: 0.3 } })
+    openCapabilities(renderer)
+
+    expect(labelWithText(renderer, 'card.sampling.repetitionPenalty').findByType('input').props['value']).toBe('1.05')
+    expect(labelWithText(renderer, 'card.sampling.presencePenalty').findByType('input').props['value']).toBe('0.3')
+
+    typeIntoField(renderer, 'card.sampling.repetitionPenalty', '1.0')
+    await act(async () => { await Promise.resolve() })
+    typeIntoField(renderer, 'card.sampling.presencePenalty', '0.0')
+    await act(async () => { await Promise.resolve() })
+
+    const samplingWrites = renderer.writes.filter(write => write.field === 'sampling')
+    expect(samplingWrites[samplingWrites.length - 1].value).toEqual({
+      'route/claude-x': { repetitionPenalty: 1, presencePenalty: 0 },
+    })
+  })
+})

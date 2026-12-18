@@ -294,7 +294,8 @@ time, so they are absent from the DOM.
 ## Sampling overrides (since 4.14.0)
 
 Expanding a model line now shows a "Sampling overrides" block beside the level and
-context-window editors: `temperature` / `top_p` / `top_k` / `min_p`. It writes the
+context-window editors: six boxes — `temperature` / `top_p` / `top_k` / `min_p` /
+`repetition_penalty` / `presence_penalty`. It writes the whole row to the
 `dsh-llm-openai-completions` `sampling` table (keyed `provider/model`) and therefore
 **only affects taken-over routes** — sampling is injected inside the transport's own
 dispatch.
@@ -313,6 +314,14 @@ Three rules:
 - The block is disabled, with the reason spelled out, while the route is not under
   third-party takeover.
 
+Repeat penalties (`repetition_penalty` 1–2, `presence_penalty` 0–2) are the
+**baseline / floor** for the transport's degeneration guard: `1.0` / `0.0` = off, the
+configured value is sent on every request, the guard only raises it above that baseline
+(never lowers it), and both are sent only on the `openai-completions` face. Clearing one
+box removes just that key; clearing the last key removes the row. Editing another
+sampling knob keeps both penalty keys, and the presets below replace only
+`temperature` / `minP` — they never wipe a configured repeat-penalty floor.
+
 Two presets, both measured (see the transport README's `sampling` section):
 
 | Preset | Values | Use |
@@ -322,8 +331,9 @@ Two presets, both measured (see the transport README's `sampling` section):
 
 **Counter-example**: `top_p` (even 0.01) and `top_k: 20` do **not** rescue the collapse on
 that endpoint — piling on constraints does not help. `topK` is silently dropped on the
-`openai-responses` protocol and `minP` on `openai-responses` / `anthropic-messages`; that
-is a capability gap, not a failed write.
+`openai-responses` protocol, `minP` on `openai-responses` / `anthropic-messages`, and
+`repetition_penalty` / `presence_penalty` on both non-completions faces; that is a
+capability gap, not a failed write.
 
 ## Official compat surface: the short-circuit tool is retired (0.7.0-beta.1)
 

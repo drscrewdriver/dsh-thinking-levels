@@ -835,6 +835,9 @@ function ModelCapabilities(props: {
    * table ('provider/model' key, the `extraInputs` shape). `undefined` deletes
    * the key entirely so the route falls back to its provider-wide entry — the
    * transport resolves exact → provider, and an empty row would shadow it.
+   * The whole row is written, so all six knobs (`temperature`, `topP`, `topK`,
+   * `minP`, `repetitionPenalty`, `presencePenalty`) pass through unchanged;
+   * the two repeat penalties are the baseline / floor, never auto-written here.
    */
   const commitSampling = (providerId: string, modelId: string, next: SamplingEntry | undefined): void => {
     if (ocScope === undefined || !ocWritable) return
@@ -1618,12 +1621,14 @@ function ModelCapabilities(props: {
                               </label>
                             </div>
                             {/* Sampling overrides (temperature / top_p / top_k /
-                                min_p) for the TAKEN-OVER transport: the only
-                                place a user can stop a custom gateway from
-                                falling back to its own default temperature
-                                (vLLM 1.0), which is what collapses some
-                                quantized endpoints. Written to the transport's
-                                `sampling` table, live on the next request. */}
+                                min_p / repetition_penalty / presence_penalty)
+                                for the TAKEN-OVER transport: the only place a
+                                user can stop a custom gateway from falling back
+                                to its own default temperature (vLLM 1.0), which
+                                is what collapses some quantized endpoints, and
+                                set the repeat-penalty baseline the guard may
+                                only raise. Written to the transport's `sampling`
+                                table as one whole row, live on the next request. */}
                             {(() => {
                               const resolved = resolveSamplingEntry(samplingOf(viewOc), entry.providerId, entry.modelId)
                               return (

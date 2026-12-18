@@ -3,9 +3,10 @@
  * transport — the missing UI half of `llm-openai-completions.sampling`.
  *
  * Why this block exists: the transport has carried a `sampling` table since
- * 0.4.14 (`temperature` / `topP` / `topK` / `minP`), but the only way to fill
- * it was hand-editing `cordis.patch.yml`. The measured failure that motivated
- * the table (a quantized vLLM endpoint collapsing to a few characters on any
+ * 0.4.14 (`temperature` / `topP` / `topK` / `minP`, later
+ * `repetitionPenalty` / `presencePenalty`), but the only way to fill it was
+ * hand-editing `cordis.patch.yml`. The measured failure that motivated the
+ * table (a quantized vLLM endpoint collapsing to a few characters on any
  * `temperature > 0`) is exactly the case a user must be able to fix from the
  * settings card, next to the model it affects.
  *
@@ -19,9 +20,12 @@
  *    inside its own dispatch, so the block renders disabled with the reason
  *    spelled out when the route is not taken over.
  *
- * `topK` / `minP` are dropped per wire face by the transport itself
- * (`openai-responses` carries neither, `anthropic-messages` no `min_p`), so
- * this UI writes the value and the transport decides; the hint says so.
+ * `topK` / `minP` / the two repeat penalties are dropped per wire face by the
+ * transport itself (`openai-responses` carries none of them,
+ * `anthropic-messages` no `min_p` and no repeat penalties), so this UI writes
+ * the value and the transport decides; the hint says so. The repeat penalties
+ * are a baseline / floor: the guard only raises them, and a preset must not
+ * wipe them.
  * @module dsh-thinking-levels/client/sampling-ui
  */
 import { useState } from 'react'
@@ -33,20 +37,24 @@ export interface SamplingEntry {
   topP?: number
   topK?: number
   minP?: number
+  repetitionPenalty?: number
+  presencePenalty?: number
 }
 
-/** The four knobs, in display order. */
-export const SAMPLING_KEYS = ['temperature', 'topP', 'topK', 'minP'] as const
+/** The six knobs, in display order. */
+export const SAMPLING_KEYS = ['temperature', 'topP', 'topK', 'minP', 'repetitionPenalty', 'presencePenalty'] as const
 
 /** One knob name. */
 export type SamplingKey = typeof SAMPLING_KEYS[number]
 
-/** Locale keys for the four knob labels. */
+/** Locale keys for the six knob labels. */
 const LABEL_KEYS: Record<SamplingKey, string> = {
   temperature: 'card.sampling.temperature',
   topP: 'card.sampling.topP',
   topK: 'card.sampling.topK',
   minP: 'card.sampling.minP',
+  repetitionPenalty: 'card.sampling.repetitionPenalty',
+  presencePenalty: 'card.sampling.presencePenalty',
 }
 
 /** Accepted range per knob — mirrors the transport's own schema bounds. */
@@ -55,6 +63,8 @@ const BOUNDS: Record<SamplingKey, { min: number; max: number; integer: boolean }
   topP: { min: 0, max: 1, integer: false },
   topK: { min: 0, max: 1000, integer: true },
   minP: { min: 0, max: 1, integer: false },
+  repetitionPenalty: { min: 1, max: 2, integer: false },
+  presencePenalty: { min: 0, max: 2, integer: false },
 }
 
 /**
@@ -247,12 +257,19 @@ export function SamplingSection(props: {
     onCommit(isEmpty(next) ? undefined : next)
   }
 
-  /** Write one preset verbatim (replaces the whole line entry). */
+  /**
+   * Write one preset. Presets replace only temperature / minP: a configured
+   * repeat-penalty baseline is preserved, so clicking "greedy" or "keep
+   * sampling" never silently wipes the anti-loop floor.
+   */
   const applyPreset = (preset: SamplingEntry): void => {
     if (disabled) return
+    const next: SamplingEntry = { ...preset }
+    if (current.repetitionPenalty !== undefined) next.repetitionPenalty = current.repetitionPenalty
+    if (current.presencePenalty !== undefined) next.presencePenalty = current.presencePenalty
     setEdits({})
     setErrors({})
-    onCommit(preset)
+    onCommit(next)
   }
 
   return (

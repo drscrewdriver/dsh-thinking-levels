@@ -77,7 +77,7 @@ function renderBlock(options: {
   return { renderer, commits }
 }
 
-/** Every text input, in display order (temperature / topP / topK / minP). */
+/** Every text input, in display order (temperature / topP / topK / minP / repetitionPenalty / presencePenalty). */
 function textInputs(renderer: RendererFace): InstanceFace[] {
   return renderer.root.findAll(node => node.type === 'input' && node.props['type'] === 'text')
 }
@@ -125,22 +125,55 @@ describe('parseSamplingValue', () => {
     expect(parseSamplingValue('topK', '2.5').ok).toBe(false)
     expect(parseSamplingValue('topK', '20')).toEqual({ ok: true, value: 20 })
   })
+
+  it('accepts the repeat-penalty values 1.05 / 0.3 and the neutral 1.0 / 0.0', () => {
+    expect(parseSamplingValue('repetitionPenalty', '1.05')).toEqual({ ok: true, value: 1.05 })
+    expect(parseSamplingValue('presencePenalty', '0.3')).toEqual({ ok: true, value: 0.3 })
+    expect(parseSamplingValue('repetitionPenalty', '1.0')).toEqual({ ok: true, value: 1 })
+    expect(parseSamplingValue('presencePenalty', '0.0')).toEqual({ ok: true, value: 0 })
+  })
+
+  it('rejects repeat-penalty values outside the transport schema bounds', () => {
+    expect(parseSamplingValue('repetitionPenalty', '0.95').ok).toBe(false)
+    expect(parseSamplingValue('repetitionPenalty', '2.5').ok).toBe(false)
+    expect(parseSamplingValue('presencePenalty', '-0.1').ok).toBe(false)
+    expect(parseSamplingValue('presencePenalty', '2.5').ok).toBe(false)
+  })
 })
 
 describe('samplingOf', () => {
   it('reads a hand-edited table and drops non-numeric knobs', () => {
     const table = samplingOf({
       sampling: {
-        'local-35/Qwen4-35B-A3B': { temperature: 0, topK: 20, minP: null, bogus: 3 },
+        'local-35/Qwen4-35B-A3B': {
+          temperature: 0,
+          topK: 20,
+          minP: null,
+          repetitionPenalty: 1.05,
+          presencePenalty: 0.3,
+          bogus: 3,
+        },
         'local-35': { temperature: 0.7 },
         broken: 'nope',
         empty: {},
       },
     })
-    expect(table['local-35/Qwen4-35B-A3B']).toEqual({ temperature: 0, topK: 20 })
+    expect(table['local-35/Qwen4-35B-A3B']).toEqual({
+      temperature: 0,
+      topK: 20,
+      repetitionPenalty: 1.05,
+      presencePenalty: 0.3,
+    })
     expect(table['local-35']).toEqual({ temperature: 0.7 })
     expect(table['broken']).toBeUndefined()
     expect(table['empty']).toBeUndefined()
+  })
+
+  it('keeps both repeat-penalty keys when another knob is edited', () => {
+    const table = samplingOf({
+      sampling: { 'local-35': { temperature: 0.05, repetitionPenalty: 1.05, presencePenalty: 0.3 } },
+    })
+    expect(table['local-35']).toEqual({ temperature: 0.05, repetitionPenalty: 1.05, presencePenalty: 0.3 })
   })
 
   it('returns an empty table for an absent or malformed section', () => {
@@ -176,12 +209,57 @@ describe('resolveSamplingEntry', () => {
 
 describe('SamplingSection rendering', () => {
   it('renders one box per knob and shows committed values', () => {
-    const { renderer } = renderBlock({ entry: { temperature: 0, topK: 20 } })
+    const { renderer } = renderBlock({
+      entry: { temperature: 0, topK: 20, repetitionPenalty: 1.05, presencePenalty: 0.3 },
+    })
     const inputs = textInputs(renderer)
-    expect(inputs).toHaveLength(4)
+    expect(inputs).toHaveLength(6)
     expect(inputs[0].props['value']).toBe('0')
     expect(inputs[2].props['value']).toBe('20')
     expect(inputs[1].props['value']).toBe('')
+    expect(inputs[4].props['value']).toBe('1.05')
+    expect(inputs[5].props['value']).toBe('0.3')
+  })
+
+  it('writes 1.05 / 0.3 into the two repeat-penalty boxes', () => {
+    const rep = renderBlock({ entry: { temperature: 0.05, minP: 0.05 } })
+    typeInto(textInputs(rep.renderer)[4], '1.05')
+    expect(rep.commits).toEqual([
+      { temperature: 0.05, minP: 0.05, repetitionPenalty: 1.05 },
+    ])
+
+    const pres = renderBlock({ entry: { temperature: 0.05, minP: 0.05, repetitionPenalty: 1.05 } })
+    typeInto(textInputs(pres.renderer)[5], '0.3')
+    expect(pres.commits).toEqual([
+      { temperature: 0.05, minP: 0.05, repetitionPenalty: 1.05, presencePenalty: 0.3 },
+    ])
+  })
+
+  it('keeps the neutral values 1.0 / 0.0 as real committed values', () => {
+    const rep = renderBlock()
+    typeInto(textInputs(rep.renderer)[4], '1.0')
+    expect(rep.commits).toEqual([{ repetitionPenalty: 1 }])
+
+    const pres = renderBlock({ entry: { repetitionPenalty: 1 } })
+    typeInto(textInputs(pres.renderer)[5], '0.0')
+    expect(pres.commits).toEqual([{ repetitionPenalty: 1, presencePenalty: 0 }])
+  })
+
+  it('rejects 0.95 / -0.1 / 2.5 for the repeat penalties and commits nothing', () => {
+    for (const [index, value] of [[4, '0.95'], [5, '-0.1'], [4, '2.5'], [5, '2.5']] as const) {
+      const { renderer, commits } = renderBlock({ entry: { temperature: 0.05 } })
+      typeInto(textInputs(renderer)[index], value)
+      expect(commits).toEqual([])
+      expect(JSON.stringify(renderer.toJSON())).toContain('card.sampling.invalid')
+    }
+  })
+
+  it('clears one repeat-penalty key without dropping the other or the rest of the row', () => {
+    const { renderer, commits } = renderBlock({
+      entry: { temperature: 0.05, repetitionPenalty: 1.05, presencePenalty: 0.3 },
+    })
+    typeInto(textInputs(renderer)[5], '')
+    expect(commits).toEqual([{ temperature: 0.05, repetitionPenalty: 1.05 }])
   })
 
   it('commits temperature 0 (not an empty value)', () => {
@@ -216,6 +294,27 @@ describe('SamplingSection rendering', () => {
   })
 
   it('applies the greedy preset verbatim (temperature 0 only)', () => {
+    const { renderer, commits } = renderBlock({ entry: { temperature: 0.7, minP: 0.05 } })
+    clickButton(renderer, 'card.sampling.presetGreedy')
+    expect(commits).toEqual([{ temperature: 0 }])
+  })
+
+  it('preserves configured repeat penalties when applying either preset', () => {
+    const entry = { temperature: 0.7, minP: 0.05, repetitionPenalty: 1.05, presencePenalty: 0.3 }
+    const greedy = renderBlock({ entry })
+    clickButton(greedy.renderer, 'card.sampling.presetGreedy')
+    expect(greedy.commits).toEqual([
+      { temperature: 0, repetitionPenalty: 1.05, presencePenalty: 0.3 },
+    ])
+
+    const keep = renderBlock({ entry })
+    clickButton(keep.renderer, 'card.sampling.presetMinP')
+    expect(keep.commits).toEqual([
+      { temperature: 0.7, minP: 0.05, repetitionPenalty: 1.05, presencePenalty: 0.3 },
+    ])
+  })
+
+  it('applies a preset without inventing penalties when none are configured', () => {
     const { renderer, commits } = renderBlock({ entry: { temperature: 0.7, minP: 0.05 } })
     clickButton(renderer, 'card.sampling.presetGreedy')
     expect(commits).toEqual([{ temperature: 0 }])

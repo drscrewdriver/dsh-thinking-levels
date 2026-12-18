@@ -5,7 +5,7 @@
 # @bdd-anchor: samplingOf
 # @bdd-anchor: resolveSamplingEntry
 # @bdd-anchor: parseSamplingValue
-# @bdd-hash: 8478f30742df
+# @bdd-hash: 183b12c50fed
 
 Feature: client/sampling-ui
   作为本仓维护者

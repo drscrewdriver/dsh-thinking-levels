@@ -217,9 +217,10 @@ effort` / `思考格式`）**只在 `openai-completions` 路由上渲染**——
 
 ## 采样参数（4.14.0 起）
 
-模型行展开后，除了档位与上下文窗口，还有一格「采样参数」：`temperature` / `top_p` /
-`top_k` / `min_p`。它写的是 `dsh-llm-openai-completions` 的 `sampling` 表（键为
-`provider/model`），**只对被接管的路由生效**——采样参数是在传输层自己的 dispatch 里注入的。
+模型行展开后，除了档位与上下文窗口，还有一格「采样参数」：六个输入框
+`temperature` / `top_p` / `top_k` / `min_p` / `repetition_penalty` / `presence_penalty`。
+它把整行写入 `dsh-llm-openai-completions` 的 `sampling` 表（键为 `provider/model`），
+**只对被接管的路由生效**——采样参数是在传输层自己的 dispatch 里注入的。
 
 为什么需要它：宿主主对话路径**从不发** `temperature`，自定义网关于是回落到自己的默认值
 （vLLM 是 1.0）。某些量化端点（NVFP4 + 投机解码）在 `temperature > 0` 时输出会坍缩成几个
@@ -231,6 +232,12 @@ effort` / `思考格式`）**只在 `openai-completions` 路由上渲染**——
 - **清空最后一格会删掉该模型的条目**，于是它回到 provider 级兜底值（占位符里显示的就是它）。
 - 未开启「第三方接管」时这一格是禁用的，并写明原因。
 
+重复惩罚（`repetition_penalty` 1–2、`presence_penalty` 0–2）是传输层退化守卫的
+**基线/下限**：`1.0` / `0.0` = 关闭；配置值会在每个请求中发送；守卫只会在基线之上
+向上抬、绝不拉低；两键仅在 `openai-completions` 面发送。清空某一格只会删掉那个键，
+清空最后一格才会删掉整行。改其他采样参数时两个惩罚键会被保留；下面的预设只替换
+`temperature` / `minP`，不会清掉已配置的防复读下限。
+
 两个预设（来自实测，详见传输层 README 的 `sampling` 章节）：
 
 | 预设 | 值 | 用途 |
@@ -239,8 +246,9 @@ effort` / `思考格式`）**只在 `openai-completions` 路由上渲染**——
 | 保留随机性 | `temperature: 0.7` + `minP: 0.05` | 绕开坏采样路径又保留随机性 |
 
 **反例**：`top_p`（哪怕 0.01）与 `top_k: 20` 在该端点上**救不了**坍缩，不要以为多配几个约束就好了。
-`topK` 在 `openai-responses` 协议、`minP` 在 `openai-responses` / `anthropic-messages` 上会被传输层
-按协议静默丢弃——那是能力差异，不是写入失败。
+`topK` 在 `openai-responses` 协议、`minP` 在 `openai-responses` / `anthropic-messages` 上、
+`repetition_penalty` / `presence_penalty` 在两个非 completions 面上会被传输层按协议静默
+丢弃——那是能力差异，不是写入失败。
 
 ## 官方 compat 面：短路工具退役（0.7.0-beta.1）
 

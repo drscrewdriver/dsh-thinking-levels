@@ -43,6 +43,39 @@ describe('LOCALE_PACKS catalog', () => {
   })
 })
 
+describe('sampling repeat-penalty labels in all ten dictionaries', () => {
+  const dictionaries = {
+    zh,
+    en,
+    ja,
+    ko,
+    fr,
+    de: deDict,
+    it: itDict,
+    ru,
+    es,
+    pt,
+  }
+
+  it('defines both new label keys everywhere (no undefined passthrough)', () => {
+    for (const [locale, dict] of Object.entries(dictionaries)) {
+      expect(dict['card.sampling.repetitionPenalty'], `${locale} repetitionPenalty`).toBe('repetition_penalty')
+      expect(dict['card.sampling.presencePenalty'], `${locale} presencePenalty`).toBe('presence_penalty')
+    }
+  })
+
+  it('states 1.0/0.0 = off, baseline-only raising and the openai-completions-only face in every hint', () => {
+    for (const [locale, dict] of Object.entries(dictionaries)) {
+      const hint = dict['card.sampling.hint']
+      expect(hint, `${locale} hint`).toBeTypeOf('string')
+      expect(hint, `${locale} neutral values`).toContain('1.0 / 0.0')
+      expect(hint, `${locale} penalty names`).toContain('repetition_penalty')
+      expect(hint, `${locale} penalty names`).toContain('presence_penalty')
+      expect(hint, `${locale} face`).toContain('openai-completions')
+    }
+  })
+})
+
 describe('dictionary installation in src/client/index.ts', () => {
   const source = readFileSync(fileURLToPath(new URL('../src/client/index.ts', import.meta.url)), 'utf8')
 
