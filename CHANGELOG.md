@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.17.0 (2026-12-18)
+
+- feat(sampling): the sampling block now has six boxes — `repetition_penalty` (1–2) and `presence_penalty` (0–2) were added as the transport's baseline / floor, written in the whole `llm-openai-completions.sampling` row. Editing another knob and applying either preset keep both penalty keys; all ten dictionaries carry the two labels and the updated floor hint.
+
 ## 4.16.1 (2026-12-16)
 
 - 宿主 0.3.0-rc.2：7 条 host peer 枚举尾部补 `0.3.0-rc.2`（dsh-api-remotes、dsh-api-session-controller、dsh-client-locale、dsh-client-ui-model-selection、dsh-client-ui-renderer、dsh-client-ui-settings、dsh-client-ui-slots）。
