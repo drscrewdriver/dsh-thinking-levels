@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.17.1 (2026-12-19)
+
+- fix(model-panel): add the opt-out `contextRing` setting (default on) beside the model trigger; turning it off stops rendering the plugin ring and leaves the host's built-in context indicator as the only readout. Also wrap the row and let the trigger shrink so the ring no longer covers the Send button in narrow composers (issue #16).
+
 ## 4.17.0 (2026-12-18)
 
 - feat(sampling): the sampling block now has six boxes — `repetition_penalty` (1–2) and `presence_penalty` (0–2) were added as the transport's baseline / floor, written in the whole `llm-openai-completions.sampling` row. Editing another knob and applying either preset keep both penalty keys; all ten dictionaries carry the two labels and the updated floor hint.

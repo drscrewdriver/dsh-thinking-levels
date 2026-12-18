@@ -461,7 +461,7 @@ export function ContextRing(props: ContextRingProps): JSX.Element | null {
   if (!hasSeat) return null
 
   return (
-    <div ref={rootRef} style={{ position: 'relative', display: 'inline-flex' }}>
+    <div ref={rootRef} style={{ position: 'relative', display: 'inline-flex', flex: '0 0 auto' }}>
       <button
         type="button"
         style={hasReading ? triggerStyle : { ...triggerStyle, opacity: 0.55 }}

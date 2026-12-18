@@ -157,7 +157,16 @@ export interface ModelPanelProps extends ModelPanelInjected {
 
 /* ── shared inline styling (no CSS modules in the client bundle) ───────── */
 
-const rootStyle: CSSProperties = { position: 'relative', display: 'inline-flex' }
+const rootStyle: CSSProperties = {
+  position: 'relative',
+  display: 'inline-flex',
+  flexWrap: 'wrap',
+  alignItems: 'center',
+  justifyContent: 'flex-end',
+  minWidth: 0,
+  flex: '0 1 auto',
+  maxWidth: '100%',
+}
 
 const triggerStyle: CSSProperties = {
   display: 'inline-flex',
@@ -174,6 +183,8 @@ const triggerStyle: CSSProperties = {
   cursor: 'pointer',
   whiteSpace: 'nowrap',
   maxWidth: '220px',
+  flex: '1 1 160px',
+  minWidth: 0,
 }
 
 const triggerNameStyle: CSSProperties = {
@@ -525,6 +536,14 @@ export function ModelPanel({
   const configLevel = (tlSnapshot.status === 'ready'
     ? (tlSnapshot.value as { level?: string } | undefined)?.level
     : undefined) ?? 'auto'
+  /**
+   * Issue #16: the plugin's own context ring is opt-out — the host already
+   * renders its shipped ContextMeter in the composer dock. Default true keeps
+   * the previous behaviour; false removes the ring from this row entirely.
+   */
+  const showContextRing = (tlSnapshot.status === 'ready'
+    ? (tlSnapshot.value as { contextRing?: boolean } | undefined)?.contextRing
+    : undefined) ?? true
 
   /**
    * The effort explicitly picked in THIS mount — the authoritative intent
@@ -809,13 +828,9 @@ export function ModelPanel({
       </button>
       {/* The context-capacity check ring: user-placed to the RIGHT of the
           model selector. Lives inside the seat this panel owns, so the
-          position is exact; on hosts without the projection seat it renders
-          nothing. */}
-      {/* The context-capacity check ring: user-placed to the RIGHT of the
-          model selector. Lives inside the seat this panel owns, so the
           position is exact. Capacity falls back to the ACTIVE model's
           declared window when the pressure projection carries none. */}
-      <ContextRing contextWindowFallback={activeWindow} t={t} />
+      {showContextRing && <ContextRing contextWindowFallback={activeWindow} t={t} />}
       {open
         ? (
           <>

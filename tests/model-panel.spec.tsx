@@ -15,6 +15,7 @@ import { describe, expect, it } from 'vitest'
 import { createElement } from 'react'
 import { act, create } from 'react-test-renderer'
 import { ModelPanel } from '../src/client/model-panel.tsx'
+import { ProjectionDataHook } from '../src/client/context-ring.tsx'
 import { completionsCompatConfigurable, effortCompatConfigurable, writeThinkingRow } from '../src/client/card.tsx'
 
 // Node environment: the open popup's outside-click listener is the only
@@ -130,6 +131,16 @@ function renderPanel(
   let renderer: RendererFace | undefined
   act(() => { renderer = create(element) as unknown as RendererFace })
   if (renderer === undefined) throw new Error('renderer not captured')
+  return renderer
+}
+
+/** Mount the projection data hook that normally rides the same slot as the panel. */
+function mountProjection(useProjection: (key: string) => unknown): RendererFace {
+  let renderer: RendererFace | undefined
+  act(() => {
+    renderer = create(createElement(ProjectionDataHook as never, { useProjection } as never)) as unknown as RendererFace
+  })
+  if (renderer === undefined) throw new Error('projection renderer not captured')
   return renderer
 }
 
@@ -404,5 +415,36 @@ describe('ModelPanel subagent-limits footer', () => {
     expect(text).toContain('saveFailed')
     expect(text).toContain('"data-model-toast":1')
     expect(text).toContain('"data-limit-readout":"maxDepth"},"children":["2"]')
+  })
+})
+
+describe('ModelPanel context ring (issue #16)', () => {
+  const useProjection = (key: string): unknown =>
+    key === 'contextPressure' ? { pressureTokens: 75000, contextWindow: 100000 } : undefined
+
+  function renderWithRing(tlValue: Record<string, unknown>): RendererFace {
+    mountProjection(useProjection)
+    return renderPanel('high', { level: 'high', ...tlValue }, { useProjection })
+  }
+
+  it('renders the ring by default and when contextRing is true', () => {
+    expect(json(renderWithRing({}))).toContain('ring.aria')
+    expect(json(renderWithRing({ contextRing: true }))).toContain('ring.aria')
+  })
+
+  it('omits the ring when contextRing is false', () => {
+    expect(json(renderWithRing({ contextRing: false }))).not.toContain('ring.aria')
+  })
+
+  it('lets the root wrap and the trigger shrink without squeezing the ring', () => {
+    const renderer = renderWithRing({})
+    const root = renderer.toJSON() as { props: { style: Record<string, unknown> } }
+    expect(root.props.style.flexWrap).toBe('wrap')
+    expect(root.props.style.minWidth).toBe(0)
+    expect(root.props.style.flex).toBe('0 1 auto')
+    expect(root.props.style.maxWidth).toBe('100%')
+    const trigger = find(renderer, { 'aria-label': 'model.panel.choose' })
+    expect((trigger.props.style as Record<string, unknown>).flex).toBe('1 1 160px')
+    expect((trigger.props.style as Record<string, unknown>).minWidth).toBe(0)
   })
 })

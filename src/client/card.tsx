@@ -1845,13 +1845,14 @@ export function ThinkingLevelsCard({ t, scope, piAiScope, ocScope, deepseekScope
     allowUpgrade: boolean
     takeover: boolean
     takeoverUi: boolean
+    contextRing: boolean
     defaultPricing: PricingPolicy
     simpleTools: string[]
   }>
   // Optimistic overlay for this card's own writes (plan §E): same contract as
   // the capability card's overlay — clear on resolve(true), roll back + banner
   // on resolve(false).
-  const [pendingTl, setPendingTl] = useState<Partial<{ enabled: boolean; level: EffortId; subagentLevel: EffortId | 'inherit'; allowDowngrade: boolean; allowUpgrade: boolean; takeover: boolean; takeoverUi: boolean; defaultPricing: PricingPolicy; simpleTools: string[] }>>({})
+  const [pendingTl, setPendingTl] = useState<Partial<{ enabled: boolean; level: EffortId; subagentLevel: EffortId | 'inherit'; allowDowngrade: boolean; allowUpgrade: boolean; takeover: boolean; takeoverUi: boolean; contextRing: boolean; defaultPricing: PricingPolicy; simpleTools: string[] }>>({})
   const [writeErrorTl, setWriteErrorTl] = useState<string | null>(null)
   // The simple-tool allowlist is edited as free text (comma/space separated) and
   // written back as a deduped string[]; the local text is the source of truth for
@@ -1864,7 +1865,7 @@ export function ThinkingLevelsCard({ t, scope, piAiScope, ocScope, deepseekScope
   const rawSub = (viewValue as { subagentLevel?: unknown }).subagentLevel
   const subagentLevel = SUBAGENT_OPTIONS.includes(rawSub as EffortId | 'inherit') ? rawSub as EffortId | 'inherit' : 'inherit'
   const defaultPricing = PRICING_OPTIONS.includes(viewValue.defaultPricing as PricingPolicy) ? viewValue.defaultPricing as PricingPolicy : 'estimate'
-  const writeTl = (field: 'enabled' | 'level' | 'subagentLevel' | 'allowDowngrade' | 'allowUpgrade' | 'simpleTools' | 'takeover' | 'takeoverUi' | 'defaultPricing', v: unknown): void => {
+  const writeTl = (field: 'enabled' | 'level' | 'subagentLevel' | 'allowDowngrade' | 'allowUpgrade' | 'simpleTools' | 'takeover' | 'takeoverUi' | 'contextRing' | 'defaultPricing', v: unknown): void => {
     setPendingTl((cur) => ({ ...cur, [field]: v as never }))
     void setWithRetry(scope, field, v).then(({ ok }) => {
       setPendingTl((cur) => {
@@ -2020,6 +2021,19 @@ export function ThinkingLevelsCard({ t, scope, piAiScope, ocScope, deepseekScope
                   {/* Visible explainer (user feedback: what enabling actually
                       buys must be readable without hunting for a tooltip). */}
                   <p style={{ ...hintStyle, margin: '2px 0 10px' }}>{t('card.takeoverUiHint')}</p>
+                  <div style={rowStyle}>
+                    <label htmlFor="plugin-config-thinking-levels-context-ring" style={labelStyle} title={t('card.contextRingHint')}>
+                      {t('card.contextRing')}
+                    </label>
+                    <PillToggle
+                      id="plugin-config-thinking-levels-context-ring"
+                      checked={viewValue.contextRing ?? true}
+                      disabled={readonly || viewValue.takeoverUi !== true}
+                      title={t('card.contextRingHint')}
+                      onChange={(next) => { writeTl('contextRing', next) }}
+                    />
+                  </div>
+                  <p style={{ ...hintStyle, margin: '2px 0 10px' }}>{t('card.contextRingHint')}</p>
                   <div style={rowStyle}>
                     <label htmlFor="plugin-config-thinking-levels-downgrade" style={labelStyle}>{t('card.allowDowngrade')}</label>
                     <PillToggle

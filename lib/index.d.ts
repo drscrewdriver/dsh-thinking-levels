@@ -102,6 +102,13 @@ export interface ThinkingLevelsConfig {
      * the intent/resolved effort chip).
      */
     takeoverUi: boolean | Volatile<boolean>;
+    /**
+     * Show the plugin's own context-capacity ring beside the model trigger
+     * (issue #16). true (default) keeps the ring; false hides it and leaves the
+     * host's shipped ContextMeter as the only indicator. Only has an effect
+     * while `takeoverUi` seats the plugin's ModelPanel.
+     */
+    contextRing: boolean | Volatile<boolean>;
     /** Configurer-confirmed capability overrides, keyed `provider/model`. */
     models: Record<string, ModelCapabilityOverride>;
     /**
@@ -128,6 +135,7 @@ export declare const Config: z<Schemastery.ObjectS<NoInfer<{
     simpleToolsRegex: z<NoInfer<string[]>, NoInfer<string[]>, "volatile-defined">;
     takeover: z<boolean, boolean, "volatile-defined">;
     takeoverUi: z<boolean, boolean, "volatile-defined">;
+    contextRing: z<boolean, boolean, "volatile-defined">;
     defaultPricing: z<"off" | "custom" | "estimate" | "cn" | "global", "off" | "custom" | "estimate" | "cn" | "global", "volatile-defined">;
     models: z<import("@deepseek-ai/cosmokit").Dict<{
         vision?: boolean | null | undefined;
@@ -150,6 +158,7 @@ export declare const Config: z<Schemastery.ObjectS<NoInfer<{
     simpleToolsRegex: z<NoInfer<string[]>, NoInfer<string[]>, "volatile-defined">;
     takeover: z<boolean, boolean, "volatile-defined">;
     takeoverUi: z<boolean, boolean, "volatile-defined">;
+    contextRing: z<boolean, boolean, "volatile-defined">;
     defaultPricing: z<"off" | "custom" | "estimate" | "cn" | "global", "off" | "custom" | "estimate" | "cn" | "global", "volatile-defined">;
     models: z<import("@deepseek-ai/cosmokit").Dict<{
         vision?: boolean | null | undefined;
@@ -180,6 +189,7 @@ export declare const LegacyConfig: z<Schemastery.ObjectS<NoInfer<{
     simpleToolsRegex: z<string[], string[], "defined">;
     takeover: z<boolean, boolean, "defined">;
     takeoverUi: z<boolean, boolean, "defined">;
+    contextRing: z<boolean, boolean, "defined">;
     defaultPricing: z<"off" | "custom" | "estimate" | "cn" | "global", "off" | "custom" | "estimate" | "cn" | "global", "defined">;
     models: z<import("@deepseek-ai/cosmokit").Dict<{
         vision?: boolean | null | undefined;
@@ -202,6 +212,7 @@ export declare const LegacyConfig: z<Schemastery.ObjectS<NoInfer<{
     simpleToolsRegex: z<string[], string[], "defined">;
     takeover: z<boolean, boolean, "defined">;
     takeoverUi: z<boolean, boolean, "defined">;
+    contextRing: z<boolean, boolean, "defined">;
     defaultPricing: z<"off" | "custom" | "estimate" | "cn" | "global", "off" | "custom" | "estimate" | "cn" | "global", "defined">;
     models: z<import("@deepseek-ai/cosmokit").Dict<{
         vision?: boolean | null | undefined;

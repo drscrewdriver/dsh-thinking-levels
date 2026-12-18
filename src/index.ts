@@ -124,6 +124,13 @@ export interface ThinkingLevelsConfig {
    * the intent/resolved effort chip).
    */
   takeoverUi: boolean | Volatile<boolean>
+  /**
+   * Show the plugin's own context-capacity ring beside the model trigger
+   * (issue #16). true (default) keeps the ring; false hides it and leaves the
+   * host's shipped ContextMeter as the only indicator. Only has an effect
+   * while `takeoverUi` seats the plugin's ModelPanel.
+   */
+  contextRing: boolean | Volatile<boolean>
   /** Configurer-confirmed capability overrides, keyed `provider/model`. */
   models: Record<string, ModelCapabilityOverride>
   /**
@@ -166,6 +173,7 @@ export const Config = z.object({
   simpleToolsRegex: z.array(z.string()).default([]).volatile(),
   takeover: z.boolean().default(false).volatile(),
   takeoverUi: z.boolean().default(false).volatile(),
+  contextRing: z.boolean().default(true).volatile(),
   defaultPricing: defaultPricingSchema.volatile(),
   models: modelsSchema,
 })
@@ -187,6 +195,7 @@ export const LegacyConfig = z.object({
   simpleToolsRegex: z.array(z.string()).default([]),
   takeover: z.boolean().default(false),
   takeoverUi: z.boolean().default(false),
+  contextRing: z.boolean().default(true),
   defaultPricing: defaultPricingSchema,
   models: modelsSchema,
 })
@@ -202,6 +211,7 @@ export const DEFAULT_CONFIG: ThinkingLevelsConfig = {
   simpleToolsRegex: [],
   takeover: false,
   takeoverUi: false,
+  contextRing: true,
   defaultPricing: 'estimate',
   models: {},
 }
@@ -245,6 +255,7 @@ interface LiveConfig {
   simpleToolsRegex: string[]
   takeover: boolean
   takeoverUi: boolean
+  contextRing: boolean
   defaultPricing: PricingPolicy
   models: Record<string, ModelCapabilityOverride>
 }
@@ -266,6 +277,7 @@ function resolveLiveConfig(config: ThinkingLevelsConfig): LiveConfig {
     simpleToolsRegex: readVolatile(config.simpleToolsRegex, []),
     takeover: readVolatile(config.takeover, false),
     takeoverUi: readVolatile(config.takeoverUi, false),
+    contextRing: readVolatile(config.contextRing, true),
     defaultPricing: readVolatile(config.defaultPricing, 'estimate'),
     models: config.models,
   }

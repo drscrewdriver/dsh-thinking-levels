@@ -5,7 +5,7 @@
 # @bdd-anchor: CacheBillingLike
 # @bdd-anchor: ContextRingProps
 # @bdd-anchor: pressureColor
-# @bdd-hash: 3d3036420016
+# @bdd-hash: 1ef02783a376
 
 Feature: client/context-ring
   作为本仓维护者

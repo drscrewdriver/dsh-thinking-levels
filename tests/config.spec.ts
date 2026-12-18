@@ -18,12 +18,14 @@ describe('plugin config schema', () => {
     expect(readVolatile(asField<boolean>(parsed.allowDowngrade), true)).toBe(DEFAULT_CONFIG.allowDowngrade)
     expect(readVolatile(asField<boolean>(parsed.allowUpgrade), false)).toBe(DEFAULT_CONFIG.allowUpgrade)
     expect(readVolatile(asField<boolean>(parsed.takeoverUi), false)).toBe(DEFAULT_CONFIG.takeoverUi)
+    expect(DEFAULT_CONFIG.contextRing).toBe(true)
+    expect(readVolatile(asField<boolean>(parsed.contextRing), true)).toBe(DEFAULT_CONFIG.contextRing)
     expect(parsed.models).toEqual(DEFAULT_CONFIG.models)
   })
 
   it('hands the runtime-adjustable fields over as live volatile refs (0.1.7 protocol)', () => {
     const parsed = Config(asConfig({}))
-    for (const field of ['enabled', 'level', 'allowDowngrade', 'allowUpgrade', 'takeoverUi'] as const) {
+    for (const field of ['enabled', 'level', 'allowDowngrade', 'allowUpgrade', 'takeoverUi', 'contextRing'] as const) {
       const value: unknown = parsed[field]
       expect(typeof value, field).toBe('object')
       expect(typeof (value as { get?: unknown }).get, field).toBe('function')
@@ -33,12 +35,13 @@ describe('plugin config schema', () => {
   })
 
   it('accepts the nine levels and the scheduler toggles at both surfaces', () => {
-    const parsed = Config(asConfig({ enabled: false, level: 'medium', allowDowngrade: false, allowUpgrade: true, takeoverUi: true }))
+    const parsed = Config(asConfig({ enabled: false, level: 'medium', allowDowngrade: false, allowUpgrade: true, takeoverUi: true, contextRing: false }))
     expect(readVolatile(asField<boolean>(parsed.enabled), true)).toBe(false)
     expect(readVolatile(asField<'medium'>(parsed.level), 'auto')).toBe('medium')
     expect(readVolatile(asField<boolean>(parsed.allowDowngrade), true)).toBe(false)
     expect(readVolatile(asField<boolean>(parsed.allowUpgrade), false)).toBe(true)
     expect(readVolatile(asField<boolean>(parsed.takeoverUi), false)).toBe(true)
+    expect(readVolatile(asField<boolean>(parsed.contextRing), true)).toBe(false)
     expect(parsed.models).toEqual({})
   })
 

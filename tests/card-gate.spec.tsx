@@ -544,3 +544,48 @@ describe('sampling write path through the llm-openai-completions scope', () => {
     })
   })
 })
+
+describe('ThinkingLevelsCard context-ring toggle (issue #16)', () => {
+  function renderWithTl(value: Record<string, unknown>): RendererFace & { writes: Write[] } {
+    const writes: Write[] = []
+    const snapshot = {
+      status: 'ready',
+      value,
+      revision: 1,
+      writable: true,
+      base: {},
+      user: {},
+      mode: 'host',
+    }
+    const element = createElement(ThinkingLevelsCard as never, {
+      t: identity,
+      scope: recordingScope(snapshot, writes),
+      piAiScope: inertScope(piAiSnapshot('openai-completions', THINKING_MODEL)),
+    } as never)
+    let renderer: RendererFace | undefined
+    act(() => { renderer = create(element) as unknown as RendererFace })
+    if (renderer === undefined) throw new Error('renderer not captured')
+    return Object.assign(renderer, { writes })
+  }
+
+  const toggle = (renderer: RendererFace): InstanceFace =>
+    renderer.root.findAll(node => node.type === 'input' && node.props['id'] === 'plugin-config-thinking-levels-context-ring')[0]
+
+  it('writes contextRing:false from the pill toggle', async () => {
+    const renderer = renderWithTl({ takeoverUi: true, contextRing: true })
+    const input = toggle(renderer)
+    expect(input.props['checked']).toBe(true)
+    await act(async () => {
+      ;(input.props['onChange'] as (event: { currentTarget: { checked: boolean } }) => void)({
+        currentTarget: { checked: false },
+      })
+      await Promise.resolve()
+    })
+    expect(renderer.writes).toContainEqual({ field: 'contextRing', value: false })
+  })
+
+  it('disables the toggle while takeoverUi is off', () => {
+    const renderer = renderWithTl({ takeoverUi: false })
+    expect(toggle(renderer).props['disabled']).toBe(true)
+  })
+})
