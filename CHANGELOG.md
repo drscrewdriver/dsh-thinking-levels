@@ -1,5 +1,14 @@
 # Changelog
 
+## 4.17.5-rc.0 (2026-12-19)
+
+**滑条外观三维组合 · RS-4 主题轴 + mosaic 粒子墙主题**
+
+- feat(effort-slider): `EffortSlider` 新增 `theme` prop（缺省 `radiation`），按主题注册表 `THEMES` 解析 Track 与 rAF 画师、根节点挂 `data-theme`；未知/未上线主题回退 `radiation` 不抛错；`model-panel` 从 `sliderAppearanceOf(tlSnapshot.value).sliderTheme` 下发。
+- feat(effort-slider): 新增 `themes/mosaic.tsx`（canvas 粒子墙：4px 像素格点阵右密左散，档位越高点亮格越多越亮/越满，最高档叠加扫掠光束；样式表按 `data-theme="mosaic"` 作用域注入，reduced-motion 冻结为静态帧）；`themes/index.ts` 注册 `mosaic` 并导出 `resolveTheme`。
+- 测试：`tests/effort-slider-appearance.spec.tsx` 新增主题注册 / 各主题 effect=none 渲染 / mosaic 节点与 `drawMosaic` 行为断言（595 例全过）。
+- 验证：typecheck 0、lint 0、vitest 37 文件 595 例、bdd:check 53/53、test:shadow 53、build 0（`lib/client.js` 984,529 B）、check:version ok。
+- 本 rc 仅发布到 `rc` 标签（正式版通道为 `next`，不动 `latest` 与 `dsh-*` 线标签）。
 ## 4.17.4 (2026-12-19)
 
 **滑条外观三维组合 · RS-3 runner 滑块上线（资产 + auto 匹配 + block 回退）· 正式版（`next` 通道）**
