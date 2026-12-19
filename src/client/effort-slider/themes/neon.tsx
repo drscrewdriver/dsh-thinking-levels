@@ -26,7 +26,7 @@ ${SCOPED} .${TRACK_CLASS} {
   border-radius: 999px;
   overflow: hidden;
   isolation: isolate;
-  background-color: #3567ff;
+  background: #3567ff;
   box-shadow:
     inset 0 1px 0 rgba(235, 244, 255, .42),
     inset 0 0 0 1px rgba(154, 190, 255, .5),
@@ -34,7 +34,7 @@ ${SCOPED} .${TRACK_CLASS} {
 }
 ${SCOPED} .${TRACK_CLASS}::after { content: none; }
 body:not([data-ds-dark-theme]) ${SCOPED} .${TRACK_CLASS} {
-  background-color: #4b82ff;
+  background: #4b82ff;
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, .58),
     inset 0 0 0 1px rgba(86, 128, 255, .36),

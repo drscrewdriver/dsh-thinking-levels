@@ -216,6 +216,8 @@ describe('effort-slider/themes: 主题轴注册与渲染', () => {
     expect(typeof THEMES.neon.draw).toBe('function')
     expect(NEON_CSS).toContain('[data-theme="neon"]')
     expect(NEON_CSS).toContain('border-radius: 999px')
+    expect(NEON_CSS).toContain('background: #3567ff')
+    expect(NEON_CSS).not.toContain('background-color')
     expect(NEON_CSS).toContain('mask-image')
     expect(NEON_CSS).toContain('[data-top="1"] .dsh-tl-neon-wipe')
     for (const id of Object.keys(THEMES)) expect(SLIDER_THEMES).toContain(id)
