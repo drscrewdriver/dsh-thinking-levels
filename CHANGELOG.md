@@ -1,6 +1,21 @@
 # Changelog
 
+## 4.17.17-rc.1 (2026-12-19)
 
+**滑条外观三维组合 · RS-16 设置卡「配色与刻度」（修复：恢复默认批量写入串行化）**
+
+- fix(card): 「恢复配色默认」与「恢复默认」改为经 `writeMany`/`writeTlMany` 先一次性写入乐观叠加层（界面即时复位），再按字段串行 `await setWithRetry` 落盘宿主，避免并发 `scope.set` 乐观锁冲突丢掉末尾字段（farm rc.0 实测主重置后 `cordis.patch.yml` 的 `sliderParticleShape` 仍残留 `diamond`，其余 9 字段已复位）。独立调用方不传 `writeMany` 时仍走原 `write` 循环。
+- 回归测试：`tests/appearance-card.spec.tsx` 新增 2 例（`writeMany` 一次性收到 7/10 字段完整载荷；`ThinkingLevelsCard` 恢复默认只先发首字段、随微任务逐个串行落定十字段且乐观预览立即复位）；整套 vitest 42 文件 685 例全过，bdd:check 60/60。
+- 验证：typecheck 0、lint 0、vitest 42 文件 685 例、bdd:check 60/60、test:shadow 60、build 0（`lib/client.js` 1,073,723 B）、check:version ok（4.17.17-rc.1）。
+- 本 rc 仅发布到 npm `rc` 标签，取代存在批量重置竞态的 4.17.17-rc.0；正式版随后发布到 `next`，`latest` 保持 4.17.1。
+## 4.17.17-rc.0 (2026-12-19)
+
+**滑条外观三维组合 · RS-16 设置卡「配色与刻度」+ 恢复配色默认 + 10 语（rc 预发布，`rc` 通道；已被 rc.1 取代）**
+
+- feat(card): `src/client/appearance-card.tsx` 在主题/特效/滑块选择器之后新增「配色与刻度」分组：起始色/中段色/最高档颜色三行（取色器 + `#rrggbb` 文本框 + 「跟随主题」清除写 `''`）；刻度三态 radio（已过点高亮白/已过点同色/隐藏刻度）；「模型按钮彩环」`role=switch`；粒子形状 4 选项与自定义字形输入（默认 `✦`）；「恢复配色默认」只写回 `DEFAULT_PALETTE` 七个字段；既有「恢复默认」写 `DEFAULT_APPEARANCE` 全部十字段；`readonly` 禁用全部配色控件。
+- `src/client/preview.tsx` 接收 `appearance` 并下发给 `EffortSlider`：预览舞台即时反映三段配色（`data-palette=custom` 与内联 `--dsh-tl-color-*`）、刻度三态（`data-ticks`）与粒子形状（`data-particle-shape`），拖动预览仍只改本地值不写宿主；`src/client/card.tsx` 字段联合追加 7 个配色字段；`src/client/locales.ts` 10 语各新增 19 个键（共 190 条）。
+- 测试：`tests/appearance-card.spec.tsx` 扩至 24 例、`tests/locale-packs.spec.ts` 新增 10 语 19 键断言；整套 vitest 42 文件 683 例全过、BDD 镜像 60 个。验证：build 0（`lib/client.js` 1,072,548 B）、typecheck 0、lint 0、bdd:check 60/60、check:version ok（4.17.17-rc.0）。
+- 已知问题（rc.1 修复）：恢复默认同时并发写 10 个字段时，`sliderParticleShape` 的宿主落盘丢失；rc.1 改为串行写入。
 ## 4.17.16 (2026-12-19)
 
 **滑条外观三维组合 · RS-15 刻度三态 + 模型按钮彩环 + 粒子形状 · 正式版（`next` 通道）**
