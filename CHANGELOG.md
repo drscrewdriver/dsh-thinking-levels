@@ -1,5 +1,15 @@
 # Changelog
 
+## 4.17.3-rc.0 (2026-12-19)
+
+**滑条外观三维组合 · RS-2 外观模型 + host 配置（未接线）**
+
+- feat(appearance): 新增 `src/slider-appearance.ts` 共享外观模型：`SLIDER_THEMES`（radiation / mosaic / neon / harness）、`SLIDER_EFFECTS`（none / stardust / nova / aurora）、`RUNNER_IDS`（10 个模型家族）、`SLIDER_THUMBS`（auto / block + 10 个家族）、`DEFAULT_APPEARANCE = { sliderTheme: 'radiation', sliderEffect: 'none', sliderThumb: 'auto' }`、`normalizeAppearance()` 逐轴校验、未知值回落默认。
+- feat(config): 新增三个 `.volatile()` 外观配置字段 `sliderTheme` / `sliderEffect` / `sliderThumb`（`ThinkingLevelsConfig` / `Config` / legacy 面 / `DEFAULT_CONFIG` / `LiveConfig` / `resolveLiveConfig` 六处联动），默认值保持 `radiation / none / auto`，不改变现有行为；尚未接入客户端渲染。
+- 测试：新增 `tests/slider-appearance.spec.ts`（7 例，含 4×4×12=192 合法组合直通）；`tests/config.spec.ts` 扩至 17 例（默认值、volatile、legacy 非 volatile、非法值被 schema 拒绝）；BDD 镜像 39 个。
+- 验证：typecheck 0、lint 0、vitest 35 文件 565 例全过、bdd:check 39/39、test:shadow 39/39、build 0（`lib/client.js` 538,344 B）、check:version ok。
+- 本 rc 仅发布到 `rc` 标签（正式版通道为 `next`，不动 `latest` 与 `dsh-*` 线标签）。
+
 ## 4.17.2 (2026-12-19)
 
 **滑条外观三维组合（主题 × 特效 × 滑块）· RS-1 纯搬家稳定版**

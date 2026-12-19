@@ -41,6 +41,7 @@ import z from '@deepseek-ai/schemastery';
 import { type EffortId } from './thinking-level.ts';
 import { type PricingPolicy } from './billing-projection.ts';
 import { type PiAiSection } from './takeover-sync.ts';
+import { type SliderEffectId, type SliderThemeId, type SliderThumbId } from './slider-appearance.ts';
 /** One configurer-confirmed capability override for a `provider/model` key. */
 export interface ModelCapabilityOverride {
     /** Manual override of the vision-model classification (auto: inputModalities). */
@@ -109,6 +110,12 @@ export interface ThinkingLevelsConfig {
      * while `takeoverUi` seats the plugin's ModelPanel.
      */
     contextRing: boolean | Volatile<boolean>;
+    /** Track theme for the effort slider (default `radiation`). */
+    sliderTheme: SliderThemeId | Volatile<SliderThemeId>;
+    /** Optional second-layer slider FX (default `none`). */
+    sliderEffect: SliderEffectId | Volatile<SliderEffectId>;
+    /** Slider thumb: `auto` family match, `block` fallback, or a runner id. */
+    sliderThumb: SliderThumbId | Volatile<SliderThumbId>;
     /** Configurer-confirmed capability overrides, keyed `provider/model`. */
     models: Record<string, ModelCapabilityOverride>;
     /**
@@ -136,6 +143,9 @@ export declare const Config: z<Schemastery.ObjectS<NoInfer<{
     takeover: z<boolean, boolean, "volatile-defined">;
     takeoverUi: z<boolean, boolean, "volatile-defined">;
     contextRing: z<boolean, boolean, "volatile-defined">;
+    sliderTheme: z<"radiation" | "mosaic" | "neon" | "harness", "radiation" | "mosaic" | "neon" | "harness", "volatile-defined">;
+    sliderEffect: z<"none" | "stardust" | "nova" | "aurora", "none" | "stardust" | "nova" | "aurora", "volatile-defined">;
+    sliderThumb: z<"auto" | "deepseek" | "deepseek-winter" | "openai" | "claude" | "gemini" | "grok" | "kimi" | "glm" | "qwen" | "minimax" | "block", "auto" | "deepseek" | "deepseek-winter" | "openai" | "claude" | "gemini" | "grok" | "kimi" | "glm" | "qwen" | "minimax" | "block", "volatile-defined">;
     defaultPricing: z<"off" | "custom" | "estimate" | "cn" | "global", "off" | "custom" | "estimate" | "cn" | "global", "volatile-defined">;
     models: z<import("@deepseek-ai/cosmokit").Dict<{
         vision?: boolean | null | undefined;
@@ -159,6 +169,9 @@ export declare const Config: z<Schemastery.ObjectS<NoInfer<{
     takeover: z<boolean, boolean, "volatile-defined">;
     takeoverUi: z<boolean, boolean, "volatile-defined">;
     contextRing: z<boolean, boolean, "volatile-defined">;
+    sliderTheme: z<"radiation" | "mosaic" | "neon" | "harness", "radiation" | "mosaic" | "neon" | "harness", "volatile-defined">;
+    sliderEffect: z<"none" | "stardust" | "nova" | "aurora", "none" | "stardust" | "nova" | "aurora", "volatile-defined">;
+    sliderThumb: z<"auto" | "deepseek" | "deepseek-winter" | "openai" | "claude" | "gemini" | "grok" | "kimi" | "glm" | "qwen" | "minimax" | "block", "auto" | "deepseek" | "deepseek-winter" | "openai" | "claude" | "gemini" | "grok" | "kimi" | "glm" | "qwen" | "minimax" | "block", "volatile-defined">;
     defaultPricing: z<"off" | "custom" | "estimate" | "cn" | "global", "off" | "custom" | "estimate" | "cn" | "global", "volatile-defined">;
     models: z<import("@deepseek-ai/cosmokit").Dict<{
         vision?: boolean | null | undefined;
@@ -190,6 +203,9 @@ export declare const LegacyConfig: z<Schemastery.ObjectS<NoInfer<{
     takeover: z<boolean, boolean, "defined">;
     takeoverUi: z<boolean, boolean, "defined">;
     contextRing: z<boolean, boolean, "defined">;
+    sliderTheme: z<"radiation" | "mosaic" | "neon" | "harness", "radiation" | "mosaic" | "neon" | "harness", "defined">;
+    sliderEffect: z<"none" | "stardust" | "nova" | "aurora", "none" | "stardust" | "nova" | "aurora", "defined">;
+    sliderThumb: z<"auto" | "deepseek" | "deepseek-winter" | "openai" | "claude" | "gemini" | "grok" | "kimi" | "glm" | "qwen" | "minimax" | "block", "auto" | "deepseek" | "deepseek-winter" | "openai" | "claude" | "gemini" | "grok" | "kimi" | "glm" | "qwen" | "minimax" | "block", "defined">;
     defaultPricing: z<"off" | "custom" | "estimate" | "cn" | "global", "off" | "custom" | "estimate" | "cn" | "global", "defined">;
     models: z<import("@deepseek-ai/cosmokit").Dict<{
         vision?: boolean | null | undefined;
@@ -213,6 +229,9 @@ export declare const LegacyConfig: z<Schemastery.ObjectS<NoInfer<{
     takeover: z<boolean, boolean, "defined">;
     takeoverUi: z<boolean, boolean, "defined">;
     contextRing: z<boolean, boolean, "defined">;
+    sliderTheme: z<"radiation" | "mosaic" | "neon" | "harness", "radiation" | "mosaic" | "neon" | "harness", "defined">;
+    sliderEffect: z<"none" | "stardust" | "nova" | "aurora", "none" | "stardust" | "nova" | "aurora", "defined">;
+    sliderThumb: z<"auto" | "deepseek" | "deepseek-winter" | "openai" | "claude" | "gemini" | "grok" | "kimi" | "glm" | "qwen" | "minimax" | "block", "auto" | "deepseek" | "deepseek-winter" | "openai" | "claude" | "gemini" | "grok" | "kimi" | "glm" | "qwen" | "minimax" | "block", "defined">;
     defaultPricing: z<"off" | "custom" | "estimate" | "cn" | "global", "off" | "custom" | "estimate" | "cn" | "global", "defined">;
     models: z<import("@deepseek-ai/cosmokit").Dict<{
         vision?: boolean | null | undefined;
