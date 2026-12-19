@@ -12,9 +12,9 @@
     ".cjs"
   ],
   "expect": {
-    "files": 38,
-    "mirrors": 38,
-    "anchors": 176
+    "files": 39,
+    "mirrors": 39,
+    "anchors": 182
   },
   "mirrors": [
     {
@@ -152,6 +152,10 @@
     {
       "src": "src/settings-read.ts",
       "mirror": "bdd/src/settings-read.feature"
+    },
+    {
+      "src": "src/slider-appearance.ts",
+      "mirror": "bdd/src/slider-appearance.feature"
     },
     {
       "src": "src/strict-step-schedule.ts",
