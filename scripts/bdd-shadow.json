@@ -12,9 +12,9 @@
     ".cjs"
   ],
   "expect": {
-    "files": 34,
-    "mirrors": 34,
-    "anchors": 156
+    "files": 38,
+    "mirrors": 38,
+    "anchors": 176
   },
   "mirrors": [
     {
@@ -42,8 +42,24 @@
       "mirror": "bdd/src/client/context-ring.feature"
     },
     {
-      "src": "src/client/effort-slider.tsx",
-      "mirror": "bdd/src/client/effort-slider.feature"
+      "src": "src/client/effort-slider/geometry.ts",
+      "mirror": "bdd/src/client/effort-slider/geometry.feature"
+    },
+    {
+      "src": "src/client/effort-slider/index.tsx",
+      "mirror": "bdd/src/client/effort-slider/index.feature"
+    },
+    {
+      "src": "src/client/effort-slider/themes/index.ts",
+      "mirror": "bdd/src/client/effort-slider/themes/index.feature"
+    },
+    {
+      "src": "src/client/effort-slider/themes/radiation.tsx",
+      "mirror": "bdd/src/client/effort-slider/themes/radiation.feature"
+    },
+    {
+      "src": "src/client/effort-slider/themes/types.ts",
+      "mirror": "bdd/src/client/effort-slider/themes/types.feature"
     },
     {
       "src": "src/client/effort-sync-ui.tsx",
