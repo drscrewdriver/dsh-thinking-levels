@@ -1,5 +1,12 @@
 # Changelog
 
+## 4.17.3 (2026-12-19)
+
+**滑条外观三维组合 · RS-2 外观模型 + host 配置（未接线）· 正式版（`next` 通道）**
+
+- 汇总 rc.0：新增共享外观模型 `src/slider-appearance.ts`（4 主题 / 4 特效 / 10 家族 runner / 12 滑块 + `normalizeAppearance()` 未知值回落）与 `dsh-thinking-levels` host 配置三个 `.volatile()` 字段 `sliderTheme` / `sliderEffect` / `sliderThumb`（默认 `radiation / none / auto`）。默认值不改变现有行为，三字段尚未接入客户端渲染。
+- 验证：typecheck 0、lint 0、vitest 35 文件 565 例全过、bdd:check 39/39、test:shadow 39/39、build 0（`lib/client.js` 538,344 B）、check:version ok；farm `0.3.0-rc.2` 冒烟：装上 4.17.3-rc.0 默认 UI 与 4.17.2 一致（`[role=slider][data-theme=radiation]`、197×74、鲸鱼娘 runner、`[data-effect-layer]` 不存在），临时写入 `sliderTheme: neon` / `sliderEffect: stardust` / `sliderThumb: block` 重启后宿主接受、正常加载、启动日志无 schema 警告、控制台无异常。
+- 按 `next` 通道发布：`next`=4.17.3，`latest` 保持 4.17.1，`dsh-*` 线标签不随之移动，GitHub Release 不设 Latest 徽标。
 ## 4.17.3-rc.0 (2026-12-19)
 
 **滑条外观三维组合 · RS-2 外观模型 + host 配置（未接线）**
