@@ -10,9 +10,12 @@ import { createElement } from 'react'
 import { act, create } from 'react-test-renderer'
 import { CompactionPolicySection } from '../src/client/compaction-policy-ui.tsx'
 import { formatTokens, pressureColor } from '../src/client/context-ring.tsx'
-import EffortSliderDefault, { EffortSlider } from '../src/client/effort-slider.tsx'
+import EffortSliderDefault, { EffortSlider } from '../src/client/effort-slider/index.tsx'
 import { THINKING_GUIDE_STEPS } from '../src/client/guide-steps.ts'
 import type { SettingsScope } from '../src/client/scope-face.ts'
+import { at, TRACK_H } from '../src/client/effort-slider/geometry.ts'
+import { RADIATION_THEME } from '../src/client/effort-slider/themes/radiation.tsx'
+import { THEMES } from '../src/client/effort-slider/themes/index.ts'
 
 /**
  * getSnapshot 必须返回同一个引用：React 的 useSyncExternalStore 每次拿到新对象
@@ -29,6 +32,16 @@ function stubScope(status: 'loading' | 'ready' | 'unavailable', value?: unknown)
 }
 
 const t = (key: string): string => key
+
+// Node environment: a non-empty slider injects its theme stylesheet; a tiny
+// document stub records the injected <style> without jsdom.
+const headChildren: { tag: string; id: string; textContent: string }[] = []
+;(globalThis as { document?: unknown }).document = {
+  documentElement: { lang: 'en' },
+  getElementById: (id: string) => headChildren.find((el) => el.id === id) ?? null,
+  createElement: (tag: string) => ({ tag, id: '', textContent: '' }),
+  head: { appendChild: (el: { tag: string; id: string; textContent: string }) => { headChildren.push(el) } },
+}
 
 describe('compaction-policy-ui: 能力闸门', () => {
   it('宿主没有 compactionScope 时整段不渲染', () => {
@@ -78,6 +91,39 @@ describe('effort-slider: 档位标签与拇指', () => {
     })
     expect(tree?.toJSON()).toBeNull()
     expect(EffortSliderDefault).toBe(EffortSlider)
+  })
+
+  it('radiation 主题：轨道几何、主题注册表与轨道 DOM（canvas/flare/fill）不变', () => {
+    expect(at(0, 14)).toBe('calc(14px + 0 * (100% - 28px))')
+    expect(at(0.5, 18)).toBe('calc(18px + 0.5 * (100% - 36px))')
+    expect(TRACK_H).toBe(24)
+    expect(RADIATION_THEME.id).toBe('radiation')
+    expect(RADIATION_THEME.animate).toBe(true)
+    expect(typeof RADIATION_THEME.draw).toBe('function')
+    expect(THEMES.radiation.Track).toBe(RADIATION_THEME.Track)
+
+    let tree: ReturnType<typeof create> | undefined
+    act(() => {
+      tree = create(createElement(EffortSlider, {
+        stops: [{ id: 'auto', name: 'Auto' }, { id: 'low', name: 'Low' }, { id: 'high', name: 'High' }],
+        value: 'auto', mascot: true, disabled: false, onCommit: () => {}, t,
+      }))
+    })
+    const json = tree?.toJSON() as { props: Record<string, unknown>; children: unknown[] }
+    expect(json.props.role).toBe('slider')
+    expect(json.props['data-theme']).toBe('radiation')
+    expect(json.props['data-top']).toBe('0')
+    expect(json.props['aria-valuenow']).toBe(0)
+    expect(json.props['aria-valuetext']).toBe('Auto')
+    const dump = JSON.stringify(json)
+    expect(dump).toContain('dsh-tl-track')
+    expect(dump).toContain('dsh-tl-canvas')
+    expect(dump).toContain('dsh-tl-flare')
+    expect(dump).toContain('dsh-tl-fill')
+    expect(dump).toContain('dsh-tl-girl')
+    const style = headChildren.find((el) => el.id === 'dsh-thinking-levels-effort-slider')
+    expect(style?.tag).toBe('style')
+    expect(style?.textContent).toContain('.dsh-tl-track')
   })
 })
 

@@ -41,7 +41,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import type { CSSProperties, JSX } from 'react'
 import type { SettingsScope } from './scope-face.ts'
 import { ContextRing } from './context-ring.tsx'
-import { EffortSlider } from './effort-slider.tsx'
+import { EffortSlider } from './effort-slider/index.tsx'
 import { orderEffortsForSlider } from '../thinking-level.ts'
 import { CONTEXT_WINDOW_PRESETS, formatContextWindow, validateContextWindow } from '../context-window.ts'
 import { TeamModeRow } from './team-mode-row.tsx'
