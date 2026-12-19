@@ -1,5 +1,13 @@
 # Changelog
 
+## 4.17.2-rc.0 (2026-12-19)
+
+**滑条外观三维组合（主题 × 特效 × 滑块）· RS-1 纯搬家**
+
+- refactor(effort-slider): 把 672 行的 `src/client/effort-slider.tsx` 拆成 `src/client/effort-slider/` 目录：`index.tsx`（指针/键盘状态机与宿主渲染）、`geometry.ts`（几何常量与 `at()` 定位）、`themes/types.ts`（`SliderTheme` 契约：`id/css/Track/draw?/animate`）、`themes/radiation.tsx`（原 `EFFECT_CSS` + `drawRadiation` + 轨道 DOM 原样迁移，默认主题 `radiation`）、`themes/index.ts`（`THEMES` 注册表 + 一次性 `<style>` 注入）。`EffortSlider` props 暂未改（仍是 `mascot: boolean`），模型可见行为与 4.17.1 一致；根节点新增 `data-theme="radiation"` 供后续主题轴使用。
+- test(bdd): 重建 BDD manifest（34 → 38 镜像），删除旧 `effort-slider.feature`，新增 `effort-slider/geometry|index|themes/*` 镜像；`tests/gap-client-a.spec.tsx` 更新 import 并补轨道几何/主题注册表/轨道 DOM 断言。
+- 验证：typecheck 0、lint 0、vitest 34 文件 553 例通过（0 skip/0 fail）、bdd:check 38/38、test:shadow 38/38、build 0（`lib/client.js` 538,339 B）、check:version ok。
+- 本 rc 仅发布到 `rc` 标签（正式版通道为 `next`，不动 `latest` 与 `dsh-*` 线标签）。
 ## 4.17.1 (2026-12-19)
 
 - fix(model-panel): add the opt-out `contextRing` setting (default on) beside the model trigger; turning it off stops rendering the plugin ring and leaves the host's built-in context indicator as the only readout. Also wrap the row and let the trigger shrink so the ring no longer covers the Send button in narrow composers (issue #16).
