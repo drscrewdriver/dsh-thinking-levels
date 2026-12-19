@@ -1,6 +1,15 @@
 # Changelog
 
+## 4.17.19 (2026-12-20)
 
+**滑条外观修复：输入区不自动轮播 · effort 编辑器加宽与标签错层 · 外观独立抽屉**
+
+- fix(effort-slider): 输入区 EffortSlider 静止态不再自转。rAF 仅在 `ambient` 预览舞台或拖动中运行（nova 触发后只续播到 burst 结束），静止时绘制单帧并带 `data-motion="static"`；runner 雪碧图、满档呼吸等 CSS 动画改由 `.dsh-tl-zone[data-motion="live"]` 作用域门控，`prefers-reduced-motion` 仍完全冻结。
+- fix(model-panel): 模型弹层宽度 320px → 360px；effort 编辑器改为两行（标题 + ↺ 复位在上、滑条占满整行在下），轨道明显加长；刻度标签上下错层（偶数位在下行、奇数位在上行，`ZONE_H` 74→88、`TRACK_B` 16→30、`labelBottom()`）。
+- feat(card): 「滑条外观」从主设置卡拆为独立抽屉 `SliderAppearanceDrawer`（`data-appearance-drawer`，`aria-expanded` 折叠/展开），自订阅 `tlScope`、自带乐观叠加与串行恢复写入；`FamilySettingsSection` 将主卡与外观抽屉作为同级卡片渲染；`setWithRetry` 抽到 `settings-write.ts` 共用；主卡不再包含外观控件。
+- 测试：新增 `tests/settings-write.spec.ts`（首写成功不重试；锁冲突最多重试一次，抛错/连续拒绝返回 ok=false）；`tests/appearance-card.spec.tsx` 改接独立抽屉并新增折叠展开、主卡不再内嵌、FamilySettingsSection 同级渲染断言；`tests/effort-slider-effects.spec.tsx` 断言静止零 rAF、ambient 一次、显式特效静止也不调度、`data-motion`、`data-label-stop` 错层 bottom 与 88px 高度。
+- 验证：typecheck 0、lint 0、vitest 43 文件 689 例全过（0 skip / 0 fail）、bdd:check 62/62、test:shadow 62、build 0（`lib/client.js` 1,079,591 B）、check:version ok（4.17.19）。
+- 按 `next` 通道发布：`next`=4.17.19，`latest` 保持 4.17.1，`dsh-*` 线标签不随之移动，GitHub Release 不设 Latest 徽标。
 
 ## 4.17.17 (2026-12-19)
 
