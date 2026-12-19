@@ -18,6 +18,8 @@ import {
   RUN_KEYFRAMES, STRIP_CSS_W, TRACK_B, TRACK_CLASS, TRACK_H, ZONE_CLASS,
 } from '../geometry.ts'
 import type { SliderTheme, ThemeDrawState, ThemeTrackProps } from './types.ts'
+import type { SliderPalette } from '../../../slider-appearance.ts'
+import { lightenRgb, paletteRgbAt, rgbaOf } from '../palette.ts'
 
 export const RADIATION_THEME_ID = 'radiation'
 
@@ -161,6 +163,40 @@ body:not([data-ds-dark-theme]) .${ZONE_CLASS}[data-top="1"] .${TRACK_CLASS} { an
   .${RUN_CLASS} { animation: none; }
   .${FLARE_CLASS}, .${FILL_CLASS}, .${KNOB_CLASS} { transition: none; }
 }
+/* Custom level palette (opt-in): every accent reads the root's inline vars. */
+.${ZONE_CLASS}[data-palette="custom"] .${TRACK_CLASS} {
+  background: linear-gradient(100deg, var(--dsh-tl-color-start) 0%, var(--dsh-tl-color-mid) 55%, var(--dsh-tl-color-max) 100%);
+}
+body:not([data-ds-dark-theme]) .${ZONE_CLASS}[data-palette="custom"] .${TRACK_CLASS} {
+  background: linear-gradient(90deg, var(--dsh-tl-color-start) 0%, var(--dsh-tl-color-mid) 46%, var(--dsh-tl-color-current) 100%);
+}
+.${ZONE_CLASS}[data-palette="custom"] .${FILL_CLASS} {
+  background: linear-gradient(90deg, var(--dsh-tl-color-start) 0%, var(--dsh-tl-color-current) 100%);
+}
+.${ZONE_CLASS}[data-palette="custom"] .${FLARE_CLASS} {
+  background: radial-gradient(ellipse at 100% 50%, #fff 0 4%, var(--dsh-tl-color-current) 18% 34%, transparent 74%);
+}
+.${ZONE_CLASS}[data-palette="custom"] .${FLARE_CLASS}::before {
+  background: linear-gradient(90deg, transparent, var(--dsh-tl-color-start), var(--dsh-tl-color-current), transparent);
+  box-shadow: 0 0 7px var(--dsh-tl-color-current);
+}
+.${ZONE_CLASS}[data-palette="custom"] .${FLARE_CLASS}::after {
+  background: linear-gradient(180deg, transparent, var(--dsh-tl-color-current), transparent);
+  box-shadow: 0 0 7px var(--dsh-tl-color-current);
+}
+.${ZONE_CLASS}[data-palette="custom"] .${KNOB_CLASS} {
+  background: var(--dsh-tl-color-current);
+  border-color: var(--dsh-tl-color-current);
+  box-shadow: 0 0 14px var(--dsh-tl-color-current), 0 2px 7px rgba(0, 0, 0, .3);
+}
+.${ZONE_CLASS}[data-palette="custom"] .${GIRL_CLASS},
+.${ZONE_CLASS}[data-palette="custom"] .${RUN_CLASS} {
+  filter: drop-shadow(0 0 6px var(--dsh-tl-color-current));
+}
+.${ZONE_CLASS}[data-palette="custom"][data-top="1"] .${TRACK_CLASS} {
+  animation: none;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3), inset 0 0 0 1px var(--dsh-tl-color-current), 0 0 16px var(--dsh-tl-color-current);
+}
 `
 
 /* ── canvas painter ───────────────────────────────────────────────────── */
@@ -176,6 +212,10 @@ interface RadiationState {
   /** Thumb x in canvas CSS px (already padded). */
   origin: number
   dragging: boolean
+  /** Custom palette, or null for the stock colors. */
+  palette: SliderPalette | null
+  /** Thumb fraction (0..1) used to pick the palette's current color. */
+  fraction: number
 }
 
 function drawRadiationFrame(
@@ -187,6 +227,7 @@ function drawRadiationFrame(
 ): void {
   const origin = state.origin
   const isDark = document.body.hasAttribute('data-ds-dark-theme')
+  const current = state.palette === null ? null : paletteRgbAt(state.palette, state.fraction)
   const cell = 4
   const speed = state.dragging ? 2.8 : 1
   context.clearRect(0, 0, width, height)
@@ -218,7 +259,9 @@ function drawRadiationFrame(
       const green = isDark ? Math.round(56 + 58 * nearness + 44 * crest) : Math.round(88 + 72 * nearness + 30 * crest)
       const blue = isDark ? Math.round(175 + 72 * nearness + 8 * wave) : Math.round(182 + 62 * nearness)
       const alpha = isDark ? Math.min(0.88, columnEnergy * 0.72) : Math.min(0.9, columnEnergy * 0.85)
-      context.fillStyle = `rgba(${red}, ${green}, ${blue}, ${alpha})`
+      context.fillStyle = current === null
+        ? `rgba(${red}, ${green}, ${blue}, ${alpha})`
+        : rgbaOf(lightenRgb(current, Math.min(0.55, columnEnergy * 0.4)), alpha)
       context.fillRect(x, 0, cell - 1, height)
     }
     for (let y = 0; y < height; y += cell) {
@@ -233,7 +276,9 @@ function drawRadiationFrame(
       const red = isDark ? Math.round(54 + 148 * hot + 42 * wave + 35 * crest) : Math.round(20 + 92 * hot + 18 * wave)
       const green = isDark ? Math.round(68 + 78 * hot + 46 * crest) : Math.round(78 + 80 * hot + 30 * crest)
       const blue = isDark ? Math.round(186 + 64 * hot) : Math.round(188 + 62 * hot)
-      context.fillStyle = `rgba(${red}, ${green}, ${blue}, ${isDark ? alpha : alpha * 0.95})`
+      context.fillStyle = current === null
+        ? `rgba(${red}, ${green}, ${blue}, ${isDark ? alpha : alpha * 0.95})`
+        : rgbaOf(lightenRgb(current, Math.min(0.6, 0.12 + hot * 0.55)), isDark ? alpha : alpha * 0.95)
       context.fillRect(x, y, cell - 1, cell - 1)
     }
   }
@@ -245,17 +290,30 @@ function drawRadiationFrame(
     const length = 4 + i % 4 * 4 + (state.dragging ? 6 : 0)
     const alpha = 0.28 + i % 5 * 0.1
     const streak = context.createLinearGradient(particleX, 0, particleX + length, 0)
-    streak.addColorStop(0, isDark ? 'rgba(72,118,255,0)' : 'rgba(24,94,184,0)')
-    streak.addColorStop(0.68, isDark ? `rgba(112,135,255,${alpha})` : `rgba(36,108,202,${alpha * 0.72})`)
-    streak.addColorStop(1, isDark ? `rgba(236,222,255,${Math.min(1, alpha + 0.26)})` : `rgba(103,175,248,${Math.min(0.82, alpha + 0.18)})`)
+    if (current === null) {
+      streak.addColorStop(0, isDark ? 'rgba(72,118,255,0)' : 'rgba(24,94,184,0)')
+      streak.addColorStop(0.68, isDark ? `rgba(112,135,255,${alpha})` : `rgba(36,108,202,${alpha * 0.72})`)
+      streak.addColorStop(1, isDark ? `rgba(236,222,255,${Math.min(1, alpha + 0.26)})` : `rgba(103,175,248,${Math.min(0.82, alpha + 0.18)})`)
+    } else {
+      streak.addColorStop(0, rgbaOf(current, 0))
+      streak.addColorStop(0.68, rgbaOf(current, alpha))
+      streak.addColorStop(1, rgbaOf(lightenRgb(current, 0.6), Math.min(1, alpha + 0.26)))
+    }
     context.fillStyle = streak
     context.fillRect(particleX, particleY, length, i % 3 === 0 ? 2 : 1)
   }
   const glow = context.createRadialGradient(origin, height / 2, 0, origin, height / 2, 24)
-  glow.addColorStop(0, isDark ? 'rgba(255,255,255,.82)' : 'rgba(255,255,255,.86)')
-  glow.addColorStop(0.14, isDark ? 'rgba(183,190,255,.54)' : 'rgba(162,210,255,.48)')
-  glow.addColorStop(0.44, isDark ? 'rgba(103,74,255,.28)' : 'rgba(37,112,207,.22)')
-  glow.addColorStop(1, isDark ? 'rgba(86,31,210,0)' : 'rgba(25,91,181,0)')
+  if (current === null) {
+    glow.addColorStop(0, isDark ? 'rgba(255,255,255,.82)' : 'rgba(255,255,255,.86)')
+    glow.addColorStop(0.14, isDark ? 'rgba(183,190,255,.54)' : 'rgba(162,210,255,.48)')
+    glow.addColorStop(0.44, isDark ? 'rgba(103,74,255,.28)' : 'rgba(37,112,207,.22)')
+    glow.addColorStop(1, isDark ? 'rgba(86,31,210,0)' : 'rgba(25,91,181,0)')
+  } else {
+    glow.addColorStop(0, isDark ? 'rgba(255,255,255,.82)' : 'rgba(255,255,255,.86)')
+    glow.addColorStop(0.14, rgbaOf(current, 0.54))
+    glow.addColorStop(0.44, rgbaOf(current, 0.28))
+    glow.addColorStop(1, rgbaOf(current, 0))
+  }
   context.fillStyle = glow
   context.fillRect(origin - 26, 0, 52, height)
   context.restore()
@@ -276,6 +334,8 @@ export function drawRadiation(
   drawRadiationFrame(context, width, height, time, {
     origin: state.fraction * width,
     dragging: state.dragging,
+    palette: state.palette ?? null,
+    fraction: state.fraction,
   })
 }
 
@@ -286,7 +346,7 @@ export function drawRadiation(
  * radiation canvas, the flare pill, and interior stop dots.
  */
 export function RadiationTrack({
-  stops, fraction, shownIndex, count, pad, canvasRef,
+  stops, fraction, shownIndex, count, pad, canvasRef, palette,
 }: ThemeTrackProps): JSX.Element {
   return (
     <div
@@ -323,7 +383,7 @@ export function RadiationTrack({
               width: '7px',
               height: '7px',
               borderRadius: '50%',
-              background: '#fff',
+              background: palette != null && index <= shownIndex ? 'var(--dsh-tl-color-current)' : '#fff',
               border: '1px solid var(--dsw-alias-border-l2)',
               boxSizing: 'border-box',
               transform: 'translateX(-50%)',
@@ -341,6 +401,7 @@ export function RadiationTrack({
 /** The default theme: radiation track FX + the pale-knob/flare kit. */
 export const RADIATION_THEME: SliderTheme = {
   id: RADIATION_THEME_ID,
+  palette: { start: '#3d7dff', mid: '#7358ff', max: '#c04bff' },
   css: RADIATION_CSS,
   Track: RadiationTrack,
   draw: drawRadiation,

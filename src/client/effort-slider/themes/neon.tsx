@@ -13,6 +13,7 @@
 import type { CSSProperties, JSX } from 'react'
 import { TRACK_B, TRACK_CLASS, TRACK_H, ZONE_CLASS } from '../geometry.ts'
 import type { SliderTheme, ThemeDrawState, ThemeTrackProps } from './types.ts'
+import { lightenRgb, paletteRgbAt, rgbaOf } from '../palette.ts'
 
 export const NEON_THEME_ID = 'neon'
 const DUST = 'dsh-tl-neon-dust'
@@ -69,6 +70,29 @@ ${SCOPED}[data-top="1"] .${TRACK_CLASS} {
 @media (prefers-reduced-motion: reduce) {
   ${SCOPED} .${WIPE} { transition: none; }
 }
+.${ZONE_CLASS}[data-palette="custom"][data-theme="${NEON_THEME_ID}"] .${TRACK_CLASS} {
+  background: var(--dsh-tl-color-current);
+  box-shadow:
+    inset 0 1px 0 rgba(235, 244, 255, .42),
+    inset 0 0 0 1px var(--dsh-tl-color-current),
+    0 3px 12px var(--dsh-tl-color-current);
+}
+body:not([data-ds-dark-theme]) .${ZONE_CLASS}[data-palette="custom"][data-theme="${NEON_THEME_ID}"] .${TRACK_CLASS} {
+  background: var(--dsh-tl-color-current);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .58),
+    inset 0 0 0 1px var(--dsh-tl-color-current),
+    0 3px 12px var(--dsh-tl-color-current);
+}
+.${ZONE_CLASS}[data-palette="custom"][data-theme="${NEON_THEME_ID}"] .${WIPE} {
+  background: linear-gradient(90deg, transparent 0%, var(--dsh-tl-color-start) 22%, var(--dsh-tl-color-mid) 40%, var(--dsh-tl-color-current) 58%, var(--dsh-tl-color-max) 78%, transparent 100%);
+}
+.${ZONE_CLASS}[data-palette="custom"][data-theme="${NEON_THEME_ID}"][data-top="1"] .${TRACK_CLASS} {
+  box-shadow:
+    inset 0 1px 0 rgba(240, 248, 255, .6),
+    inset 0 0 0 1px var(--dsh-tl-color-current),
+    0 0 16px var(--dsh-tl-color-current);
+}
 `
 
 /* ── canvas painter ───────────────────────────────────────────────────── */
@@ -89,6 +113,7 @@ export function drawNeon(
   context.clearRect(0, 0, width, height)
   if (width <= 0 || height <= 0) return
   const level = state.count <= 1 ? 0 : Math.min(1, Math.max(0, state.index / (state.count - 1)))
+  const current = state.palette === null || state.palette === undefined ? null : paletteRgbAt(state.palette, state.fraction)
   const speed = state.dragging ? 2.4 : 1
   const count = Math.round(16 + 26 * level + (state.top ? 8 : 0))
   for (let i = 0; i < count; i += 1) {
@@ -99,9 +124,9 @@ export function drawNeon(
       : 0.56 + 0.44 * Math.sin(time * 0.0036 * speed + i * 1.73)
     const alpha = Math.min(0.96, (0.24 + 0.58 * level + (state.top ? 0.12 : 0)) * twinkle)
     const size = i % 4 === 0 ? 2 : 1
-    context.fillStyle = state.top
-      ? `rgba(240, 248, 255, ${alpha})`
-      : `rgba(196, 224, 255, ${alpha})`
+    context.fillStyle = current === null
+      ? (state.top ? `rgba(240, 248, 255, ${alpha})` : `rgba(196, 224, 255, ${alpha})`)
+      : rgbaOf(lightenRgb(current, state.top ? 0.35 : 0.1 + 0.3 * level), alpha)
     context.fillRect(Math.min(width - size, x), Math.min(height - size, y), size, size)
   }
 }
@@ -109,7 +134,7 @@ export function drawNeon(
 /* ── Track surface ────────────────────────────────────────────────────── */
 
 export function NeonTrack({
-  stops, shownIndex, count, pad, canvasRef,
+  stops, shownIndex, count, pad, canvasRef, palette,
 }: ThemeTrackProps): JSX.Element {
   const level = count <= 1 ? 0 : shownIndex / (count - 1)
   return (
@@ -140,8 +165,8 @@ export function NeonTrack({
               width: '4px',
               height: '4px',
               borderRadius: '50%',
-              background: index <= shownIndex ? '#ffffff' : 'rgba(255, 255, 255, .5)',
-              boxShadow: index <= shownIndex ? '0 0 6px rgba(206, 230, 255, .95)' : 'none',
+              background: palette != null && index <= shownIndex ? 'var(--dsh-tl-color-current)' : index <= shownIndex ? '#ffffff' : 'rgba(255, 255, 255, .5)',
+              boxShadow: palette != null && index <= shownIndex ? '0 0 6px var(--dsh-tl-color-current)' : index <= shownIndex ? '0 0 6px rgba(206, 230, 255, .95)' : 'none',
               transform: 'translateX(-50%)',
               pointerEvents: 'none',
               zIndex: 2,
@@ -156,6 +181,7 @@ export function NeonTrack({
 /** The neon theme: flat accent capsule + masked top-stop wipe + stardust. */
 export const NEON_THEME: SliderTheme = {
   id: NEON_THEME_ID,
+  palette: { start: '#3567ff', mid: '#5b6cff', max: '#9b7bff' },
   css: NEON_CSS,
   Track: NeonTrack,
   draw: drawNeon,

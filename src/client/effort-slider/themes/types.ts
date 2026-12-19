@@ -7,6 +7,7 @@
  * commit path — those stay in the slider host.
  */
 import type { ComponentType, RefObject } from 'react'
+import type { SliderPalette, ThemePalette } from '../../../slider-appearance.ts'
 import type { EffortStop } from '../index.tsx'
 
 /** Live state handed to a theme's canvas painter. */
@@ -23,6 +24,8 @@ export interface ThemeDrawState {
   dragging: boolean
   /** `prefers-reduced-motion: reduce` is active (draw one static frame). */
   reducedMotion: boolean
+  /** Resolved custom three-stop palette; null/absent = stock theme colors. */
+  palette?: SliderPalette | null
 }
 
 /** Props handed to a theme's Track component. */
@@ -41,6 +44,8 @@ export interface ThemeTrackProps {
   pad: number
   /** Canvas element the host drives for `draw` (null when the theme has no painter). */
   canvasRef: RefObject<HTMLCanvasElement>
+  /** Resolved custom palette, or null when the theme keeps its stock colors. */
+  palette?: SliderPalette | null
 }
 
 /** One registered track theme. */
@@ -61,4 +66,6 @@ export interface SliderTheme {
   ) => void
   /** true = run a rAF loop while mounted (unless reduced motion). */
   animate: boolean
+  /** Theme representative colors borrowed when a custom stop is left empty. */
+  palette: ThemePalette
 }

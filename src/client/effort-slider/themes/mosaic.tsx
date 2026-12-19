@@ -14,6 +14,7 @@
 import type { CSSProperties, JSX } from 'react'
 import { TRACK_B, TRACK_CLASS, TRACK_H, ZONE_CLASS } from '../geometry.ts'
 import type { SliderTheme, ThemeDrawState, ThemeTrackProps } from './types.ts'
+import { lightenRgb, paletteRgbAt, rgbaOf } from '../palette.ts'
 
 export const MOSAIC_THEME_ID = 'mosaic'
 const CANVAS = 'dsh-tl-mosaic-canvas'
@@ -70,6 +71,24 @@ ${SCOPED}[data-top="1"] .${TRACK_CLASS} {
 @media (prefers-reduced-motion: reduce) {
   ${SCOPED} .${CANVAS} { image-rendering: auto; }
 }
+.${ZONE_CLASS}[data-palette="custom"] .${TRACK_CLASS} {
+  background: linear-gradient(90deg, var(--dsh-tl-color-start) 0%, var(--dsh-tl-color-mid) 52%, var(--dsh-tl-color-max) 100%);
+}
+body:not([data-ds-dark-theme]) .${ZONE_CLASS}[data-palette="custom"] .${TRACK_CLASS} {
+  background: linear-gradient(90deg, var(--dsh-tl-color-start) 0%, var(--dsh-tl-color-mid) 52%, var(--dsh-tl-color-max) 100%);
+}
+.${ZONE_CLASS}[data-palette="custom"] .${GRID} {
+  opacity: .34;
+  background-image:
+    linear-gradient(var(--dsh-tl-color-current) 1px, transparent 1px),
+    linear-gradient(90deg, var(--dsh-tl-color-current) 1px, transparent 1px);
+}
+.${ZONE_CLASS}[data-palette="custom"][data-top="1"] .${TRACK_CLASS} {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .3),
+    inset 0 0 0 1px var(--dsh-tl-color-current),
+    0 0 16px var(--dsh-tl-color-current);
+}
 `
 
 /* ── canvas painter ───────────────────────────────────────────────────── */
@@ -93,6 +112,7 @@ export function drawMosaic(
   const cols = Math.ceil(width / cell)
   const rows = Math.ceil(height / cell)
   const level = state.count <= 1 ? 0 : Math.min(1, Math.max(0, state.index / (state.count - 1)))
+  const current = state.palette === null || state.palette === undefined ? null : paletteRgbAt(state.palette, state.fraction)
   const progress = Math.min(1, Math.max(0, state.fraction))
   const speed = state.dragging ? 2.6 : 1
   const pulse = state.reducedMotion ? 0.6 : 0.5 + 0.5 * Math.sin(time * 0.0042 * speed)
@@ -115,7 +135,9 @@ export function drawMosaic(
       const green = Math.round(96 + 134 * hot)
       const blue = Math.round(206 + 49 * hot)
       const alpha = Math.min(0.96, 0.26 + 0.66 * hot)
-      context.fillStyle = `rgba(${Math.min(255, red)}, ${Math.min(255, green)}, ${Math.min(255, blue)}, ${alpha})`
+      context.fillStyle = current === null
+        ? `rgba(${Math.min(255, red)}, ${Math.min(255, green)}, ${Math.min(255, blue)}, ${alpha})`
+        : rgbaOf(lightenRgb(current, Math.min(0.72, hot * 0.5 + (state.top ? 0.16 * pulse : 0))), alpha)
       context.fillRect(col * cell, row * cell, cell - 1, cell - 1)
     }
   }
@@ -123,9 +145,15 @@ export function drawMosaic(
   // Top stop: a horizontal light sweep across the wall (the lit crest).
   const sweep = ((state.reducedMotion ? 0.72 : (time * 0.00042 * speed) % 1) * 1.2 - 0.1) * width
   const beam = context.createLinearGradient(sweep - 26, 0, sweep + 26, 0)
-  beam.addColorStop(0, 'rgba(120, 190, 255, 0)')
-  beam.addColorStop(0.5, `rgba(226, 244, 255, ${0.42 + 0.24 * pulse})`)
-  beam.addColorStop(1, 'rgba(120, 190, 255, 0)')
+  if (current === null) {
+    beam.addColorStop(0, 'rgba(120, 190, 255, 0)')
+    beam.addColorStop(0.5, `rgba(226, 244, 255, ${0.42 + 0.24 * pulse})`)
+    beam.addColorStop(1, 'rgba(120, 190, 255, 0)')
+  } else {
+    beam.addColorStop(0, rgbaOf(current, 0))
+    beam.addColorStop(0.5, rgbaOf(lightenRgb(current, 0.65), 0.42 + 0.24 * pulse))
+    beam.addColorStop(1, rgbaOf(current, 0))
+  }
   context.fillStyle = beam
   context.fillRect(Math.max(0, sweep - 26), 0, 52, height)
 }
@@ -133,7 +161,7 @@ export function drawMosaic(
 /* ── Track surface ────────────────────────────────────────────────────── */
 
 export function MosaicTrack({
-  stops, shownIndex, count, pad, canvasRef,
+  stops, shownIndex, count, pad, canvasRef, palette,
 }: ThemeTrackProps): JSX.Element {
   const level = count <= 1 ? 0 : shownIndex / (count - 1)
   return (
@@ -164,8 +192,8 @@ export function MosaicTrack({
               width: '6px',
               height: '6px',
               borderRadius: '50%',
-              background: index <= shownIndex ? '#eaf4ff' : 'rgba(234, 244, 255, .36)',
-              boxShadow: index <= shownIndex ? '0 0 6px rgba(130, 200, 255, .9)' : 'none',
+              background: palette != null && index <= shownIndex ? 'var(--dsh-tl-color-current)' : index <= shownIndex ? '#eaf4ff' : 'rgba(234, 244, 255, .36)',
+              boxShadow: palette != null && index <= shownIndex ? '0 0 6px var(--dsh-tl-color-current)' : index <= shownIndex ? '0 0 6px rgba(130, 200, 255, .9)' : 'none',
               transform: 'translateX(-50%)',
               pointerEvents: 'none',
               zIndex: 2,
@@ -180,6 +208,7 @@ export function MosaicTrack({
 /** The mosaic theme: canvas particle wall + pixel grid. */
 export const MOSAIC_THEME: SliderTheme = {
   id: MOSAIC_THEME_ID,
+  palette: { start: '#4468ff', mid: '#6f8cff', max: '#b8d4ff' },
   css: MOSAIC_CSS,
   Track: MosaicTrack,
   draw: drawMosaic,

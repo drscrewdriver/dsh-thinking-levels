@@ -10,6 +10,7 @@
  */
 import type { SliderEffectId } from '../../slider-appearance.ts'
 import type { ThemeDrawState } from './themes/types.ts'
+import { lightenRgb, paletteRgbAt } from './palette.ts'
 
 /** Live slider state handed to an effect painter (theme shape + burst timing). */
 export interface EffectDrawState extends ThemeDrawState {
@@ -93,7 +94,8 @@ function paintStardust(
 ): void {
   if (!(width > 0) || !(height > 0)) return
   const level = state.count <= 1 ? 0 : clamp01(state.index / (state.count - 1))
-  const tint = stardustTint(level)
+  // A custom level palette overrides the built-in cool→violet→gold tint.
+  const tint = state.palette ? paletteRgbAt(state.palette, state.fraction) : stardustTint(level)
   const t = state.reducedMotion ? 0 : time
   const pace = state.dragging ? 2 : 1
   const tick = t * 0.001 * pace
@@ -149,7 +151,9 @@ function paintStardust(
     const pulse = state.reducedMotion ? 0.75 : 0.55 + 0.45 * Math.sin(t * 0.004 * pace + i * 2.1)
     const outer = (3 + 2.4 * noise(i, 13) + level * 1.2) * pulse
     fourPointStar(context, x, y, outer)
-    context.fillStyle = rgba([255, 250, 240], 0.42 + 0.46 * pulse)
+    context.fillStyle = state.palette
+      ? rgba(lightenRgb(tint, 0.55), 0.42 + 0.46 * pulse)
+      : rgba([255, 250, 240], 0.42 + 0.46 * pulse)
     context.fill()
   }
 
@@ -206,8 +210,8 @@ function paintNova(
   const p = clamp01(age / NOVA_DURATION_MS)
   const eased = 1 - (1 - p) * (1 - p)
   const fade = 1 - p
-  const gold = TINT_TOP
-  const warm: Rgb = [255, 244, 214]
+  const gold = state.palette ? paletteRgbAt(state.palette, state.fraction) : TINT_TOP
+  const warm: Rgb = state.palette ? lightenRgb(gold, 0.45) : [255, 244, 214]
   const originX = Math.min(width - 10, 10 + state.fraction * Math.max(0, width - 20))
   const originY = height * 0.62
 

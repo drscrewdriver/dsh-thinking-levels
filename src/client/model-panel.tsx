@@ -933,6 +933,7 @@ export function ModelPanel({
                                   value={lineEffort}
                                   theme={sliderAppearance.sliderTheme}
                                   effect={sliderAppearance.sliderEffect}
+                                  appearance={sliderAppearance}
                                   thumb={resolveThumb(sliderAppearance.sliderThumb, {
                                     provider: group.id, modelId: model.id, modelName: model.name,
                                   })}

@@ -14,6 +14,7 @@
 import type { CSSProperties, JSX } from 'react'
 import { TRACK_B, TRACK_CLASS, TRACK_H, ZONE_CLASS, at } from '../geometry.ts'
 import type { SliderTheme, ThemeDrawState, ThemeTrackProps } from './types.ts'
+import { lightenRgb, paletteRgbAt, rgbaOf } from '../palette.ts'
 
 export const HARNESS_THEME_ID = 'harness'
 const CANVAS = 'dsh-tl-harness-canvas'
@@ -79,6 +80,32 @@ ${SCOPED}[data-top="1"] .${TRACK_CLASS} {
 @media (prefers-reduced-motion: reduce) {
   ${SCOPED} .${NODE} { transition: none; }
 }
+.${ZONE_CLASS}[data-palette="custom"][data-theme="${HARNESS_THEME_ID}"] .${TRACK_CLASS} {
+  background: linear-gradient(100deg, var(--dsh-tl-color-start) 0%, var(--dsh-tl-color-mid) 55%, var(--dsh-tl-color-max) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .22),
+    inset 0 0 0 1px var(--dsh-tl-color-current),
+    0 3px 12px var(--dsh-tl-color-current);
+}
+body:not([data-ds-dark-theme]) .${ZONE_CLASS}[data-palette="custom"][data-theme="${HARNESS_THEME_ID}"] .${TRACK_CLASS} {
+  background: linear-gradient(100deg, var(--dsh-tl-color-start) 0%, var(--dsh-tl-color-mid) 55%, var(--dsh-tl-color-max) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .3),
+    inset 0 0 0 1px var(--dsh-tl-color-current),
+    0 3px 12px var(--dsh-tl-color-current);
+}
+.${ZONE_CLASS}[data-palette="custom"][data-theme="${HARNESS_THEME_ID}"] .${NODE}[data-lit="1"] {
+  background: var(--dsh-tl-color-current);
+  box-shadow:
+    0 0 6px var(--dsh-tl-color-current),
+    0 0 14px var(--dsh-tl-color-current);
+}
+.${ZONE_CLASS}[data-palette="custom"][data-theme="${HARNESS_THEME_ID}"][data-top="1"] .${TRACK_CLASS} {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .34),
+    inset 0 0 0 1px var(--dsh-tl-color-current),
+    0 0 18px var(--dsh-tl-color-current);
+}
 `
 
 /* ── canvas painter ───────────────────────────────────────────────────── */
@@ -113,6 +140,7 @@ export function drawHarness(
   const span = Math.max(1, width - HARNESS_PAD * 2)
   const cy = height / 2
   const nodeX = (i: number): number => (count <= 1 ? width / 2 : HARNESS_PAD + (i / (count - 1)) * span)
+  const current = state.palette === null || state.palette === undefined ? null : paletteRgbAt(state.palette, state.fraction)
 
   // Light chain: one filament per adjacent node pair; passed links glow.
   context.lineCap = 'round'
@@ -123,19 +151,23 @@ export function drawHarness(
     context.beginPath()
     context.moveTo(x0, cy)
     context.lineTo(x1, cy)
-    context.strokeStyle = lit ? 'rgba(90, 190, 255, 0.34)' : 'rgba(70, 120, 180, 0.18)'
+    context.strokeStyle = current === null
+      ? (lit ? 'rgba(90, 190, 255, 0.34)' : 'rgba(70, 120, 180, 0.18)')
+      : rgbaOf(current, lit ? 0.34 : 0.14)
     context.lineWidth = lit ? 6 : 3
     context.stroke()
     context.beginPath()
     context.moveTo(x0, cy)
     context.lineTo(x1, cy)
-    context.strokeStyle = lit ? 'rgba(186, 236, 255, 0.92)' : 'rgba(110, 160, 210, 0.4)'
+    context.strokeStyle = current === null
+      ? (lit ? 'rgba(186, 236, 255, 0.92)' : 'rgba(110, 160, 210, 0.4)')
+      : rgbaOf(lightenRgb(current, lit ? 0.55 : 0.2), lit ? 0.92 : 0.4)
     context.lineWidth = lit ? 1.6 : 1
     context.stroke()
     if (lit) {
       const phase = ((t * 0.55 + i * 0.37) % 1 + 1) % 1
       const px = x0 + (x1 - x0) * phase
-      context.fillStyle = 'rgba(220, 246, 255, 0.92)'
+      context.fillStyle = current === null ? 'rgba(220, 246, 255, 0.92)' : rgbaOf(lightenRgb(current, 0.68), 0.92)
       context.beginPath()
       context.arc(px, cy, 2.2, 0, Math.PI * 2)
       context.fill()
@@ -147,9 +179,15 @@ export function drawHarness(
     const amp = height * (0.38 + 0.05 * Math.sin(t * 3.1))
     const base = height * 0.72
     const gradient = context.createLinearGradient(0, 0, 0, height)
-    gradient.addColorStop(0, 'rgba(200, 244, 255, 0.78)')
-    gradient.addColorStop(0.5, 'rgba(74, 170, 255, 0.42)')
-    gradient.addColorStop(1, 'rgba(20, 80, 160, 0.05)')
+    if (current === null) {
+      gradient.addColorStop(0, 'rgba(200, 244, 255, 0.78)')
+      gradient.addColorStop(0.5, 'rgba(74, 170, 255, 0.42)')
+      gradient.addColorStop(1, 'rgba(20, 80, 160, 0.05)')
+    } else {
+      gradient.addColorStop(0, rgbaOf(lightenRgb(current, 0.7), 0.78))
+      gradient.addColorStop(0.5, rgbaOf(current, 0.42))
+      gradient.addColorStop(1, rgbaOf(current, 0.05))
+    }
     const steps = 40
     context.beginPath()
     context.moveTo(0, height)
@@ -169,7 +207,7 @@ export function drawHarness(
       if (s === 0) context.moveTo(nx * width, y)
       else context.lineTo(nx * width, y)
     }
-    context.strokeStyle = 'rgba(214, 244, 255, 0.92)'
+    context.strokeStyle = current === null ? 'rgba(214, 244, 255, 0.92)' : rgbaOf(lightenRgb(current, 0.75), 0.92)
     context.lineWidth = 1.4
     context.stroke()
     // Flying spray droplets above the crest.
@@ -178,7 +216,9 @@ export function drawHarness(
       const rise = ((t * 0.6 + sprayNoise(d, 7)) % 1 + 1) % 1
       const dx = nx * width
       const dy = base - amp * 0.9 - rise * height * 0.55
-      context.fillStyle = `rgba(196, 236, 255, ${((1 - rise) * 0.8).toFixed(3)})`
+      context.fillStyle = current === null
+        ? `rgba(196, 236, 255, ${((1 - rise) * 0.8).toFixed(3)})`
+        : rgbaOf(lightenRgb(current, 0.6), (1 - rise) * 0.8)
       context.fillRect(dx, Math.max(0, dy), 2, 2)
     }
   }
@@ -187,8 +227,13 @@ export function drawHarness(
   for (let i = 0; i < count; i += 1) {
     if (i > index) continue
     const glow = context.createRadialGradient(nodeX(i), cy, 0, nodeX(i), cy, 10)
-    glow.addColorStop(0, 'rgba(190, 238, 255, 0.55)')
-    glow.addColorStop(1, 'rgba(60, 150, 255, 0)')
+    if (current === null) {
+      glow.addColorStop(0, 'rgba(190, 238, 255, 0.55)')
+      glow.addColorStop(1, 'rgba(60, 150, 255, 0)')
+    } else {
+      glow.addColorStop(0, rgbaOf(lightenRgb(current, 0.6), 0.55))
+      glow.addColorStop(1, rgbaOf(current, 0))
+    }
     context.fillStyle = glow
     context.beginPath()
     context.arc(nodeX(i), cy, 10, 0, Math.PI * 2)
@@ -231,6 +276,7 @@ export function HarnessTrack({
 /** The harness theme: deep-sea slab + node chain + top-stop breaking wave. */
 export const HARNESS_THEME: SliderTheme = {
   id: HARNESS_THEME_ID,
+  palette: { start: '#2b7bff', mid: '#4aa8ff', max: '#b6ecff' },
   css: HARNESS_CSS,
   Track: HarnessTrack,
   draw: drawHarness,

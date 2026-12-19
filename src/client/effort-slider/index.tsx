@@ -32,7 +32,8 @@ import { ensureThemeStyle, resolveTheme } from './themes/index.ts'
 import { EFFECT_CANVAS_STYLE, NOVA_DURATION_MS, resolveEffect } from './effects.ts'
 import type { EffectDrawState } from './effects.ts'
 import type { ThumbSpec } from './thumbs.ts'
-import type { SliderEffectId, SliderThemeId } from '../../slider-appearance.ts'
+import type { SliderAppearance, SliderEffectId, SliderThemeId } from '../../slider-appearance.ts'
+import { normalizeAppearance, paletteColorAt, resolveSliderPalette } from '../../slider-appearance.ts'
 
 /** One ordered stop of the track (already run through `orderEffortsForSlider`). */
 export interface EffortStop {
@@ -51,6 +52,8 @@ export interface EffortSliderProps {
   theme?: SliderThemeId
   /** Opt-in overlay effect id (default: none — no canvas, no rAF). */
   effect?: SliderEffectId
+  /** Full appearance snapshot (theme/effect/thumb + opt-in palette facet). */
+  appearance?: SliderAppearance
   /** Frozen while a route write is in flight. */
   disabled: boolean
   /** Commit the picked stop id (once per gesture / keypress). */
@@ -122,7 +125,7 @@ const labelActiveStyle: CSSProperties = {
  * The effort slider for one model line. Renders `null` for an empty stop list —
  * a thrown render would abdicate the whole model-seat entry.
  */
-export function EffortSlider({ stops, value, thumb, theme: themeId = 'radiation', effect: effectId = 'none', disabled, onCommit, t }: EffortSliderProps): JSX.Element | null {
+export function EffortSlider({ stops, value, thumb, theme: themeId = 'radiation', effect: effectId = 'none', appearance, disabled, onCommit, t }: EffortSliderProps): JSX.Element | null {
   const [dragPos, setDragPos] = useState<number | null>(null)
   // Mirror for the pointer handlers: React state can lag one native event, which
   // would make a fast down→move→up gesture drop frames (or the release no-op).
@@ -132,7 +135,7 @@ export function EffortSlider({ stops, value, thumb, theme: themeId = 'radiation'
   const effectCanvasRef = useRef<HTMLCanvasElement>(null)
   // Live FX state for the canvas loop, immune to stale handler closures.
   const fxRef = useRef<EffectDrawState>({
-    fraction: 0, index: 0, count: 0, top: false, dragging: false, reducedMotion: false, novaBurstAt: null,
+    fraction: 0, index: 0, count: 0, top: false, dragging: false, reducedMotion: false, novaBurstAt: null, palette: null,
   })
   // One-shot nova trigger: armed only after the slider has been seen below the
   // top stop, so mounting a menu that already sits on the top stop stays inert.
@@ -144,6 +147,8 @@ export function EffortSlider({ stops, value, thumb, theme: themeId = 'radiation'
   const effectRedrawRef = useRef<(() => void) | null>(null)
   const theme = resolveTheme(themeId)
   const effectSpec = resolveEffect(effectId)
+  const appearanceValue = normalizeAppearance(appearance)
+  const palette = resolveSliderPalette(theme.palette, appearanceValue)
   const Track = theme.Track
 
   useEffect(() => {
@@ -265,7 +270,17 @@ export function EffortSlider({ stops, value, thumb, theme: themeId = 'radiation'
     dragging,
     reducedMotion: fxRef.current.reducedMotion,
     novaBurstAt: nova.burstAt,
+    palette: palette ?? null,
   }
+  const paletteCurrent = palette === null ? undefined : paletteColorAt(palette, shownFraction)
+  const paletteStyle = (palette === null
+    ? {}
+    : {
+        '--dsh-tl-color-start': palette.start,
+        '--dsh-tl-color-mid': palette.mid,
+        '--dsh-tl-color-max': palette.max,
+        '--dsh-tl-color-current': paletteCurrent,
+      }) as CSSProperties
 
   /** Pointer → 0..1 fraction within the padded rail of the zone's box. */
   const fractionFromEvent = (event: ReactPointerEvent<HTMLDivElement>): number => {
@@ -334,6 +349,7 @@ export function EffortSlider({ stops, value, thumb, theme: themeId = 'radiation'
       className={ZONE_CLASS}
       data-theme={theme.id}
       data-effect={effectSpec.id}
+      data-palette={palette === null ? 'theme' : 'custom'}
       data-nova-armed={nova.armed ? '1' : '0'}
       data-nova-burst={novaBurst ? '1' : '0'}
       data-thumb={thumb.kind === 'runner' ? thumb.id : 'block'}
@@ -345,7 +361,7 @@ export function EffortSlider({ stops, value, thumb, theme: themeId = 'radiation'
       aria-valuetext={stops[shownIndex]?.name ?? stops[committedIndex]?.id ?? ''}
       data-drag={dragging ? '1' : '0'}
       data-top={shownIndex === count - 1 ? '1' : '0'}
-      style={disabled ? zoneDisabledStyle : zoneActiveStyle}
+      style={{ ...(disabled ? zoneDisabledStyle : zoneActiveStyle), ...paletteStyle }}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={settle}
@@ -361,6 +377,7 @@ export function EffortSlider({ stops, value, thumb, theme: themeId = 'radiation'
         dragging={dragging}
         pad={pad}
         canvasRef={canvasRef}
+        palette={palette}
       />
       {effectSpec.draw !== undefined && effectSpec.id !== 'none' && (
         <canvas
@@ -387,17 +404,30 @@ export function EffortSlider({ stops, value, thumb, theme: themeId = 'radiation'
             }}
           />
         )}
-      {count <= 6 && stops.map((stop, index) => (
-        <div
-          key={stop.id}
-          style={{
-            ...(index === shownIndex ? labelActiveStyle : labelStyle),
-            left: at(fractionOf(index), pad),
-          }}
-        >
-          {stop.name}
-        </div>
-      ))}
+      {count <= 6 && stops.map((stop, index) => {
+        const active = index === shownIndex
+        let labelStyleFor: CSSProperties = active ? labelActiveStyle : labelStyle
+        if (palette !== null) {
+          const off = stop.id.toLowerCase() === 'off' || stop.name.toLowerCase() === 'off'
+          if (off) {
+            // Off keeps the host's own label colors even under a custom palette.
+            labelStyleFor = active ? { ...labelActiveStyle, color: 'var(--dsw-alias-label-primary)' } : labelStyle
+          } else {
+            labelStyleFor = active
+              ? { ...labelActiveStyle, color: 'var(--dsh-tl-color-current)' }
+              : { ...labelStyle, color: 'var(--dsh-tl-color-current)', opacity: 0.72 }
+          }
+        }
+        return (
+          <div
+            key={stop.id}
+            data-label-stop={stop.id}
+            style={{ ...labelStyleFor, left: at(fractionOf(index), pad) }}
+          >
+            {stop.name}
+          </div>
+        )
+      })}
     </div>
   )
 }

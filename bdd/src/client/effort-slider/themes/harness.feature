@@ -5,7 +5,7 @@
 # @bdd-anchor: drawHarness
 # @bdd-anchor: HarnessTrack
 # @bdd-anchor: HARNESS_THEME
-# @bdd-hash: 68099eaecbb4
+# @bdd-hash: 4cc424c08274
 
 Feature: client/effort-slider/themes/harness
   作为本仓维护者
