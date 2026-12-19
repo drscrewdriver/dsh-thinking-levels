@@ -1,5 +1,14 @@
 # Changelog
 
+## 4.17.6 (2026-12-19)
+
+**滑条外观三维组合 · RS-5 neon 胶囊主题 · 正式版（`next` 通道）**
+
+- 汇总 rc：新增 `src/client/effort-slider/themes/neon.tsx`（`NEON_THEME_ID='neon'`）：平涂强调色胶囊轨道（`border-radius:999px`，深色 `#3567ff` / 浅色 `#4b82ff`；用 `background` 简写覆盖全局 radiation 渐变，实测 `backgroundImage=none`），轨道内 canvas 星尘（档位越高越多越亮，顶档提亮，reduced-motion 冻结静态帧），满档通过 `dsh-tl-neon-wipe` 的 CSS `mask-image` 软边擦除层叠加扫掠；样式按 `.dsh-tl-zone[data-theme="neon"]` 作用域注入。`themes/index.ts` 注册 `neon` 并导出 `NEON_THEME/NEON_CSS/drawNeon/NeonTrack`，配置 `sliderTheme: neon` 不再回退 `radiation`。
+- 修正：rc.1 将轨道背景从 `background-color` 改为 `background` 简写，清除继承的 radiation 渐变背景图，确保平涂实底（401→commit 59a6cff）。
+- 测试：`tests/effort-slider-appearance.spec.tsx` 扩至 17 例（注册表、neon 节点/擦除层/星尘 canvas、平涂 background 断言、`drawNeon` 档位与 reduced-motion）；整套 vitest 37 文件 597 例全过；BDD 镜像 54 个。
+- 验证：typecheck 0、lint 0、vitest 37 文件 597 例、bdd:check 54/54、test:shadow 54、build 0（`lib/client.js` 988,950 B）、check:version ok（4.17.6）。farm `0.3.0-rc.2` 冒烟（`sliderTheme: neon` + `takeoverUi: true`，rc.1 tgz）通过：`data-theme="neon"`、`data-top="1"`、aria Max 4/4、轨道 `backgroundColor rgb(75,130,255)` / `backgroundImage none` / `borderRadius 999px`、`.dsh-tl-neon-dust` 161×24 screen、`.dsh-tl-neon-wipe` opacity .96 + 软边 `mask-image` 可见、无 radiation flare/fill、无 `[data-effect-layer]`、样式 `dsh-thinking-levels-effort-slider-neon` len 1713、console 空；截图 `rs5-neon-*.png`（已肉眼确认擦除高光）。
+- 按 `next` 通道发布：`next`=4.17.6，`latest` 保持 4.17.1，`dsh-*` 线标签不随之移动，GitHub Release 不设 Latest 徽标。
 ## 4.17.6-rc.1 (2026-12-19)
 
 **滑条外观三维组合 · RS-5 neon 胶囊主题（平涂修正）**
