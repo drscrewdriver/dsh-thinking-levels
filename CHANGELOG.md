@@ -1,10 +1,68 @@
 # Changelog
 
+## 4.17.11-rc.0 (2026-12-19)
 
+**滑条外观三维组合 · RS-10 设置卡「滑条外观」组：实时预览舞台 + 4 主题卡（rc 预发布，`rc` 通道）**
 
+- feat(card): 新增 `src/client/preview.tsx`（`SliderPreview`：固定示例 stops `off/low/high/max`、本地 `value` 初值 `high`、`onCommit` 只 `setState` 绝不写宿主；`data-preview="slider"`、`data-preview-value`、`data-preview-replay`；`replayKey` 递增即 `key` 重挂载滑块）。
+- 新增 `src/client/appearance-card.tsx`（`SliderAppearanceCard`）：实时预览 + 4 张轨道主题卡（`role="radio"`、`aria-checked`、`data-theme-card`，点击 `write('sliderTheme', id)`）+ 「重播」本地按钮 + 「恢复默认」写回 `DEFAULT_APPEARANCE` 三值（`radiation/none/auto`）；`readonly` 时全部控件 `disabled` 且处理器直接短路。
+- `src/client/card.tsx`：`pendingTl`/`writeTl` 字段联合追加 `sliderTheme/sliderEffect/sliderThumb`，在 `contextRing` 说明段后渲染 `<SliderAppearanceCard value={viewValue} write={writeTl} readonly={readonly} t={t} />`，乐观叠加即时刷新预览、落盘失败回滚既有契约不变。
+- 本地化：`src/client/locales.ts` 10 语（zh/en/ja/ko/fr/de/it/ru/es/pt）各新增 9 个 `appearance.*` 键（标题/提示/重播/主题组/四主题名/恢复默认）。
+- 测试：新增 `tests/appearance-card.spec.tsx` 10 例（预览 stops/初始 high/本地提交与重挂载、默认 radiation 选中、4 主题卡 click 写值、选后 `aria-checked` 与 `data-theme` 跟随、拖预览 0 写入、恢复默认三值、重播不写宿主、readonly 禁用且直调不写、设置卡接线经 `writeTl` 写 scope + 乐观预览、只读 scope 全禁用）；`tests/card-gate.spec.tsx` 22 例全过；整套 vitest 39 文件 629 例全过；BDD 镜像 58 个（新增 `appearance-card.feature`、`preview.feature`）。
+- 验证：typecheck 0、lint 0、vitest 39 文件 629 例、bdd:check 58/58、test:shadow 58、build 0（`lib/client.js` 1,020,767 B）、check:version ok（4.17.11-rc.0）。
+- 本 rc 仅发布到 npm `rc` 标签；正式版随后发布到 `next`，`latest` 保持 4.17.1。
 
+## 4.17.10 (2026-12-19)
 
+**滑条外观三维组合 · RS-9 aurora 极光合成特效 + 192 组合矩阵 · 正式版（`next` 通道）**
 
+- 汇总 rc：`themes` 与 `effects` 合并动画循环（theme.draw + effect.draw 跑在同一条 rAF），`effects.ts` 新增 `aurora` = `stardust` 常驻星尘 + `nova` 顶档星爆（仅非顶→顶触发）；`tests/effort-slider-appearance.spec.tsx` 锁定 4 主题 × 4 特效 × 12 滑块 = 192 组合渲染矩阵。
+- 验证：build 0（`lib/client.js` 1,007,733 B）、typecheck 0、lint 0、vitest 38 文件 619 例全过（0 skip / 0 fail）、bdd:check 56/56、test:shadow 56、check:version ok 4.17.10。
+- 按 `next` 通道发布：`next`=4.17.10，`latest` 保持 4.17.1，`rc`=4.17.10-rc.0；GitHub Release 不设 Latest 徽标。
+
+## 4.17.10-rc.0 (2026-12-19)
+
+**滑条外观三维组合 · RS-9 aurora 极光合成特效 + 192 组合矩阵（rc 预发布，`rc` 通道）**
+
+- feat(effort-slider): `effects.ts` 新增 `drawAurora`（先绘 stardust 再叠 nova，每帧单次清屏）并注册 `aurora`；滑块把主题与特效绘制合并到一条 rAF，`reducedMotion` 仍冻结单帧。
+- test(effort-slider): 锁定 `SLIDER_THEMES × SLIDER_EFFECTS × SLIDER_THUMBS` 192 组合渲染矩阵（4×4×12）：无异常、`role=slider` 与 aria 值正常、`effect=none` 无 `[data-effect-layer]`、`thumb=block` 无 runner 节点。
+- 验证：typecheck 0、lint 0、全套 vitest 与 BDD 镜像（56）全过；rc 包 shasum `5270f9666d242c6152b473a5b4f129710f33b52e`，传播后 `rc`=4.17.10-rc.0、`next`=4.17.9、`latest`=4.17.1；GitHub prerelease 已创建。
+
+## 4.17.9 (2026-12-19)
+
+**滑条外观三维组合 · RS-8 nova 顶档星爆特效 · 正式版（`next` 通道）**
+
+- 汇总 rc：`effects.ts` 新增 `nova` 注册项与 `drawNova` 画师：仅当档位从非顶进入顶档时触发一次冲击波 + 星迁 + 光刃；打开时已在顶不触发（armed guard），回落清除武装，`reducedMotion` 不播放；`EffortSlider` 根 `data-effect` 与 `[data-effect-layer]` 随特效状态更新。
+- 测试：`tests/effort-slider-effects.spec.tsx` 扩展 nova 触发/武装护栏/静态冻结断言；整套 vitest 38 文件 614 例全过、BDD 56 镜像；farm 冒烟 `sliderEffect: nova` 在非 reduced-motion 下由高/Auto 拖到顶看到星爆，重开菜单已在顶不再触发、console 空；截图 `rs8-nova-*.png`。
+- 验证：build 0、typecheck 0、lint 0、vitest 38 文件 614 例、bdd:check 56/56、test:shadow 56、check:version ok 4.17.9。
+- 按 `next` 通道发布：`next`=4.17.9，`latest` 保持 4.17.1；GitHub Release `v4.17.9` 不设 Latest 徽标。
+
+## 4.17.9-rc.0 (2026-12-19)
+
+**滑条外观三维组合 · RS-8 nova 顶档星爆特效（rc 预发布，`rc` 通道）**
+
+- feat(effort-slider): 实现 commit `b2643ef`：`effects.ts` 新增 `drawNova`（冲击波扩散环、星点迁移、十字光刃），`EFFECTS.nova` 注册 `animate:true`；`EffortSlider` 跟踪 `data-top` 跃迁只在「非顶→顶」触发单次星爆，初始已在顶时不触发，`reducedMotion` 不播放，回落时清空陈旧爆发；新增 `data-effect`/`data-effect-layer=nova` 接线。
+- 测试：`tests/effort-slider-effects.spec.tsx` 增加 nova 触发前后 `data-top`、armed 标记、单次触发护栏与冻结帧断言；typecheck/lint/build 全 0，整套 vitest 与 56 BDD 镜像全过。
+- 打包发布：rc commit `21bb151 chore(release): 4.17.9-rc.0`，annotated tag `v4.17.9-rc.0`；npm `rc` 发布成功（unpacked 3,468,753 B、tgz 1,418,118 B、shasum `fc0f8ccd4475af3ae10ae605770701a37dbd146b`）；传播后 `rc`=4.17.9-rc.0、`next`=4.17.8、`latest`=4.17.1；GitHub prerelease 建立。
+
+## 4.17.8 (2026-12-19)
+
+**滑条外观三维组合 · RS-7 stardust 常驻星尘特效层 · 正式版（`next` 通道）**
+
+- 汇总 rc：opt-in 特效轴落地——`src/client/effort-slider/effects.ts` 提供 `EFFECTS` 注册表（`none` 无 painter/无 rAF；`stardust` 常驻叠加层）、`resolveEffect` 未知回退 `none`、`drawStardust` 绘制柔光丝带 + 漂移星点 + 闪烁四角星 + 随拇指移动的呼吸星核，色带随档位冷蓝→紫→暖金；`EffortSlider` 新增 `effect` prop、根 `data-effect`，仅激活特效挂 `<canvas data-effect-layer>` 与独立 rAF，`model-panel` 下发 `sliderAppearance.sliderEffect`。默认 `none` 外观零变化。
+- 测试：新增 `tests/effort-slider-effects.spec.tsx` 10 例（注册表/回退、四主题正交、tint 插值、色标/星点密度/亮度/变色、四角星数量、呼吸核与 reduced-motion 冻结、单档居中、rAF 计数 none=1 / stardust=2 / 未注册=1 与卸载取消）；整套 vitest 38 文件 609 例全过、BDD 镜像 56（新增 `effects.feature`）。
+- farm 冒烟（rc.0 tgz，`sliderTheme: radiation, sliderEffect: stardust`）：`data-effect=stardust`、存在 `[data-effect-layer]`，切回 `sliderEffect: none` 后节点消失且无特效 rAF；console 空；截图 `rs7-stardust-*.png` / `rs7-none-*.png`。
+- 验证：build 0、typecheck 0、lint 0、vitest 38 文件 609 例、bdd:check 56/56、test:shadow 56、check:version ok 4.17.8。
+- 按 `next` 通道发布：`next`=4.17.8，`latest` 保持 4.17.1；GitHub Release `v4.17.8` 不设 Latest 徽标。
+
+## 4.17.8-rc.0 (2026-12-19)
+
+**滑条外观三维组合 · RS-7 stardust 常驻星尘特效层（rc 预发布，`rc` 通道）**
+
+- feat(effort-slider): 新增 `src/client/effort-slider/effects.ts`：`EFFECTS` 注册表（`none` 无绘制/无 rAF，`stardust` 挂 `drawStardust`）、`EffectSpec{id,animate,draw?,halo?}`、`resolveEffect`；`drawStardust` 在叠加 canvas 上绘制柔光丝带、漂移星点（数量与亮度随档位上升，顶档追加 10 点）、闪烁四角星与随拇指移动的呼吸星核，色带按档位从冷蓝 `rgb(118,186,255)` 经紫 `rgb(186,148,255)` 过渡到暖金 `rgb(255,208,132)`，reduced-motion 冻结为单帧。
+- `EffortSlider` 新增 `effect?: SliderEffectId`（默认 `none`）：根节点 `data-effect`；仅已注册且带 painter 的特效渲染 `<canvas data-effect-layer="<id>">`（绝对铺满、`mix-blend-mode: screen`）并启动独立 rAF 循环；`model-panel.tsx` 下发 `sliderAppearance.sliderEffect`，三轴正交（主题 4 × 特效 4 × 滑块 12）。
+- 测试：新增 `tests/effort-slider-effects.spec.tsx` 10 例；整套 vitest 38 文件 609 例全过；BDD 镜像 56（新增 `bdd/src/client/effort-slider/effects.feature`）；验证 typecheck 0、lint 0、bdd:check 56/56、test:shadow 56、build 0（`lib/client.js` 1,003,830 B）。
+- 本 rc 发布到 npm `rc` 标签（commit `e7dc8d9`，tag `v4.17.8-rc.0`）；正式版随后发布到 `next`，`latest` 保持 4.17.1。
 
 ## 4.17.7 (2026-12-19)
 
