@@ -38,6 +38,7 @@ import { EffortSyncSection } from './effort-sync-ui.tsx'
 import { SamplingSection, resolveSamplingEntry, samplingOf, type SamplingEntry } from './sampling-ui.tsx'
 import { CompactionPolicySection } from './compaction-policy-ui.tsx'
 import { SliderAppearanceCard } from './appearance-card.tsx'
+import type { SliderAppearanceField } from './appearance-card.tsx'
 import type { SliderEffectId, SliderParticleShapeId, SliderThemeId, SliderThumbId, SliderTicksId } from '../slider-appearance.ts'
 import { suggestedEffortsFor, type SuggestionMiss, type TierSuggestion } from '../model-effort-catalog.ts'
 
@@ -1897,6 +1898,30 @@ export function ThinkingLevelsCard({ t, scope, piAiScope, ocScope, deepseekScope
       })
     }
   }
+  /**
+   * Optimistically overlay a whole reset batch, then persist it one field at a
+   * time. Serializing avoids concurrent optimistic-lock conflicts on the same
+   * settings scope (a parallel batch can drop the tail fields).
+   */
+  const writeTlMany = async (entries: readonly { field: SliderAppearanceField; value: unknown }[]): Promise<void> => {
+    setPendingTl((cur) => {
+      const next = { ...cur }
+      for (const entry of entries) next[entry.field] = entry.value as never
+      return next
+    })
+    for (const entry of entries) {
+      const { ok } = await setWithRetry(scope, entry.field, entry.value)
+      setPendingTl((cur) => {
+        const rest = { ...cur }
+        delete rest[entry.field]
+        return rest
+      })
+      if (!ok) {
+        setWriteErrorTl(t('card.writeError'))
+        return
+      }
+    }
+  }
 
   return (
     <div style={{
@@ -2046,7 +2071,7 @@ export function ThinkingLevelsCard({ t, scope, piAiScope, ocScope, deepseekScope
                     />
                   </div>
                   <p style={{ ...hintStyle, margin: '2px 0 10px' }}>{t('card.contextRingHint')}</p>
-                  <SliderAppearanceCard value={viewValue} write={writeTl} readonly={readonly} t={t} />
+                  <SliderAppearanceCard value={viewValue} write={writeTl} writeMany={writeTlMany} readonly={readonly} t={t} />
                   <div style={rowStyle}>
                     <label htmlFor="plugin-config-thinking-levels-downgrade" style={labelStyle}>{t('card.allowDowngrade')}</label>
                     <PillToggle

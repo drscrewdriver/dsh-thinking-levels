@@ -4,7 +4,7 @@
 # @bdd-anchor: APPEARANCE_RESET_FIELDS
 # @bdd-anchor: PALETTE_RESET_FIELDS
 # @bdd-anchor: SliderAppearanceCard
-# @bdd-hash: cc27e0e093db
+# @bdd-hash: 8b0b5e392837
 
 Feature: client/appearance-card
   作为本仓维护者

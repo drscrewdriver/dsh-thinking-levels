@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest'
 import { createElement } from 'react'
 import { act, create } from 'react-test-renderer'
 import { ThinkingLevelsCard } from '../src/client/card.tsx'
-import { SliderAppearanceCard, PALETTE_RESET_FIELDS } from '../src/client/appearance-card.tsx'
+import { SliderAppearanceCard, APPEARANCE_RESET_FIELDS, PALETTE_RESET_FIELDS } from '../src/client/appearance-card.tsx'
 import type { SliderAppearanceField } from '../src/client/appearance-card.tsx'
 import { SliderPreview, PREVIEW_STOPS } from '../src/client/preview.tsx'
 import { EffortSlider } from '../src/client/effort-slider/index.tsx'
@@ -586,6 +586,64 @@ describe('ThinkingLevelsCard 接线：配色与刻度（RS-16）', () => {
     expect(slider?.props['data-palette']).toBe('custom')
     expect((slider?.props.style as Record<string, string>)['--dsh-tl-color-start']).toBe('#123456')
     expect(writes.map((w) => w.field).filter((f) => ['sliderTheme', 'sliderEffect', 'sliderThumb'].includes(f))).toEqual([])
+    act(() => { tree.unmount() })
+  })
+})
+
+
+describe('SliderAppearanceCard: 批量重置走 writeMany（串行宿主写入）', () => {
+  it('提供 writeMany 时恢复配色默认一次提交 7 字段、恢复默认一次提交 10 字段，不再逐字段调用 write', () => {
+    const batches: { field: string; value: unknown }[][] = []
+    const writes: Write[] = []
+    let tree = freshTree()
+    act(() => {
+      tree = makeTree(createElement(SliderAppearanceCard, {
+        value: { sliderTicks: 'same', sliderModelRing: true, sliderParticleShape: 'custom', sliderParticleSymbol: '★', sliderColorStart: '#123456' },
+        write: (field: SliderAppearanceField, value: unknown) => { writes.push({ field, value }) },
+        writeMany: (entries: readonly { field: string; value: unknown }[]) => { batches.push(entries.map((e) => ({ field: e.field, value: e.value }))) },
+        readonly: false,
+        t,
+      }))
+    })
+    const json = tree.toJSON()
+    const click = (el: Node | undefined) => { act(() => { (el?.props['onClick'] as () => void)() }) }
+    click(findAll(json, (n) => n.props['data-palette-reset'] !== undefined)[0])
+    click(findAll(json, (n) => n.props['data-appearance-reset'] !== undefined)[0])
+    expect(writes).toEqual([])
+    expect(batches).toHaveLength(2)
+    expect(batches[0]).toEqual(PALETTE_RESET_FIELDS.map((field) => ({ field, value: DEFAULT_PALETTE[field] })))
+    expect(batches[1]).toEqual(APPEARANCE_RESET_FIELDS.map((field) => ({ field, value: DEFAULT_APPEARANCE[field as keyof typeof DEFAULT_APPEARANCE] })))
+    expect(batches[1]?.map((e) => e.field)).toEqual(['sliderTheme', 'sliderEffect', 'sliderThumb', 'sliderColorStart', 'sliderColorMid', 'sliderColorMax', 'sliderTicks', 'sliderModelRing', 'sliderParticleShape', 'sliderParticleSymbol'])
+    act(() => { tree.unmount() })
+  })
+})
+
+describe('ThinkingLevelsCard 接线：恢复默认串行写宿主', () => {
+  it('恢复默认只先发第一个字段，随微任务逐个串行落定十字段；乐观预览立即复位', async () => {
+    const calls: Write[] = []
+    const tlValue = { takeoverUi: true, sliderTheme: 'neon', sliderEffect: 'aurora', sliderThumb: 'claude', sliderTicks: 'hidden', sliderModelRing: true, sliderParticleShape: 'custom', sliderParticleSymbol: '★', sliderColorStart: '#123456' }
+    const tlSnap = { status: 'ready', value: tlValue, revision: 1, writable: true, base: {}, user: {}, mode: 'host' }
+    const tlScope = {
+      getSnapshot: () => tlSnap,
+      subscribe: () => () => {},
+      set: (field: string, value: unknown) => { calls.push({ field, value }); return Promise.resolve(true) },
+      unset: () => Promise.resolve(true),
+    }
+    const piSnap = { status: 'ready', value: { mode: 'host', providers: {} }, revision: 1, writable: true, base: {}, user: {}, mode: 'host' }
+    const piAiScope = { getSnapshot: () => piSnap, subscribe: () => () => {}, set: () => Promise.resolve(true), unset: () => Promise.resolve(true) }
+    let tree = freshTree()
+    act(() => { tree = makeTree(createElement(ThinkingLevelsCard as never, { t, scope: tlScope, piAiScope } as never)) })
+    const reset = findAll(tree.toJSON(), (n) => n.props['data-appearance-reset'] !== undefined)[0]
+    act(() => { (reset?.props['onClick'] as () => void)() })
+    // Optimistic overlay shows the reset look immediately; only the first host write has been issued.
+    const preview = findAll(tree.toJSON(), (n) => n.props.role === 'slider')[0]
+    expect(preview?.props['data-theme']).toBe('radiation')
+    expect(preview?.props['data-ticks']).toBe('lit')
+    expect(preview?.props['data-particle-shape']).toBe('circle')
+    expect(calls).toEqual([{ field: 'sliderTheme', value: 'radiation' }])
+    for (let k = 0; k < APPEARANCE_RESET_FIELDS.length * 8; k += 1) await Promise.resolve()
+    expect(calls.map((c) => c.field)).toEqual([...APPEARANCE_RESET_FIELDS])
+    expect(calls.map((c) => c.value)).toEqual(['radiation', 'none', 'auto', '', '', '', 'lit', false, 'circle', '✦'])
     act(() => { tree.unmount() })
   })
 })

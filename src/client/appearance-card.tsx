@@ -27,6 +27,8 @@ export interface SliderAppearanceCardProps {
   value: unknown
   /** Persist one appearance field through the host settings scope. */
   write: (field: SliderAppearanceField, value: unknown) => void
+  /** Optional serialized multi-field writer used by the reset buttons. */
+  writeMany?: (entries: readonly { field: SliderAppearanceField; value: unknown }[]) => void | Promise<void>
   /** Disables every picker while the scope is not writable. */
   readonly: boolean
   /** Locale copy thunk. */
@@ -148,7 +150,7 @@ function eventValue(event: unknown): string {
  * The slider appearance group (preview + theme/effect/thumb pickers + the
  * palette and ticks group + reset buttons).
  */
-export function SliderAppearanceCard({ value, write, readonly, t }: SliderAppearanceCardProps): JSX.Element {
+export function SliderAppearanceCard({ value, write, writeMany, readonly, t }: SliderAppearanceCardProps): JSX.Element {
   const appearance = sliderAppearanceOf(value)
   const [replayKey, setReplayKey] = useState(0)
   const [hexDraft, setHexDraft] = useState<Record<ColorField, string>>({
@@ -171,9 +173,15 @@ export function SliderAppearanceCard({ value, write, readonly, t }: SliderAppear
   const buttonStyle = (disabled: boolean, extra?: CSSProperties): CSSProperties => ({
     ...smallButtonStyle, ...(extra ?? {}), ...(disabled ? disabledButtonStyle : {}),
   })
-  const resetPalette = (): void => {
+  /** Apply a reset: one serialized host batch when the card wires `writeMany`,
+   * otherwise (unit/standalone callers) the plain per-field writer. */
+  const applyReset = (entries: readonly { field: SliderAppearanceField; value: unknown }[]): void => {
     if (readonly) return
-    for (const field of PALETTE_RESET_FIELDS) write(field, DEFAULT_PALETTE[field])
+    if (writeMany !== undefined) { void writeMany(entries); return }
+    for (const entry of entries) write(entry.field, entry.value)
+  }
+  const resetPalette = (): void => {
+    applyReset(PALETTE_RESET_FIELDS.map((field) => ({ field, value: DEFAULT_PALETTE[field] })))
   }
   return (
     <section data-appearance-card="slider" aria-label={t('appearance.title')} style={sectionStyle}>
@@ -425,8 +433,7 @@ export function SliderAppearanceCard({ value, write, readonly, t }: SliderAppear
           disabled={readonly}
           style={buttonStyle(readonly)}
           onClick={() => {
-            if (readonly) return
-            for (const field of APPEARANCE_RESET_FIELDS) write(field, DEFAULT_APPEARANCE[field])
+            applyReset(APPEARANCE_RESET_FIELDS.map((field) => ({ field, value: DEFAULT_APPEARANCE[field] })))
           }}
         >
           {t('appearance.reset')}
