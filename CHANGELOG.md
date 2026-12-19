@@ -1,5 +1,12 @@
 # Changelog
 
+## 4.17.5 (2026-12-19)
+
+**滑条外观三维组合 · RS-4 主题轴 + mosaic 粒子墙主题 · 正式版（`next` 通道）**
+
+- 汇总 rc.0：`EffortSlider` 新增 `theme` 轴（缺省 `radiation`），按 `THEMES[theme]` 渲染 Track 与 rAF 画师并在根节点挂 `data-theme`；未知/未上线主题经 `resolveTheme` 回退 `radiation` 不抛错；`model-panel` 从 `sliderAppearanceOf(tlSnapshot.value).sliderTheme` 下发。新增 `mosaic` 主题：4px 像素格点阵粒子墙（canvas，右密左散、档位越高点亮格越多越亮/越满、最高档叠加扫掠光束；reduced-motion 冻结静态帧），样式表按 `data-theme="mosaic"` 作用域注入。
+- 验证：typecheck 0、lint 0、vitest 37 文件 595 例全过、bdd:check 53/53、test:shadow 53、build 0（`lib/client.js` 984,529 B）、check:version ok；farm `0.3.0-rc.2` 冒烟（`sliderTheme: mosaic`）通过：`data-theme="mosaic"`、`.dsh-tl-mosaic-canvas` 161×24、`.dsh-tl-mosaic-grid` 存在、无 radiation flare/fill、无 `[data-effect-layer]`、控制台无异常，截图 `rs4-mosaic-*.png`。
+- 按 `next` 通道发布：`next`=4.17.5，`latest` 保持 4.17.1，`dsh-*` 线标签不随之移动，GitHub Release 不设 Latest 徽标。
 ## 4.17.5-rc.0 (2026-12-19)
 
 **滑条外观三维组合 · RS-4 主题轴 + mosaic 粒子墙主题**
