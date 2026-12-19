@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Volatile } from '@deepseek-ai/cosmokit'
 import { Config, DEFAULT_CONFIG, LegacyConfig, installLegacySection, readVolatile } from '../src/index.ts'
-import { DEFAULT_APPEARANCE, RUNNER_IDS, SLIDER_EFFECTS, SLIDER_THEMES, SLIDER_THUMBS } from '../src/slider-appearance.ts'
+import { DEFAULT_APPEARANCE, DEFAULT_PALETTE, RUNNER_IDS, SLIDER_EFFECTS, SLIDER_PARTICLE_SHAPES, SLIDER_THEMES, SLIDER_THUMBS, SLIDER_TICKS } from '../src/slider-appearance.ts'
 
 /** Partial configs ride the wire untrusted; type level only sees full ones. */
 const asConfig = (patch: Record<string, unknown>) => patch as never
@@ -93,7 +93,7 @@ describe('plugin config schema', () => {
 
 describe('slider appearance config axes (RS-2)', () => {
   it('默认值三轴：radiation / none / auto（Config 与 DEFAULT_CONFIG / DEFAULT_APPEARANCE 同源）', () => {
-    expect(DEFAULT_APPEARANCE).toEqual({ sliderTheme: 'radiation', sliderEffect: 'none', sliderThumb: 'auto' })
+    expect(DEFAULT_APPEARANCE).toEqual({ sliderTheme: 'radiation', sliderEffect: 'none', sliderThumb: 'auto', ...DEFAULT_PALETTE })
     const parsed = Config(asConfig({}))
     expect(readVolatile(asField<string>(parsed.sliderTheme), '?')).toBe('radiation')
     expect(readVolatile(asField<string>(parsed.sliderEffect), '?')).toBe('none')
@@ -192,5 +192,114 @@ describe('legacy settings install predicate (≤0.1.6 imperative face)', () => {
     const { ctx, registered } = stubCtx(undefined)
     installLegacySection(ctx as never, DEFAULT_CONFIG, { setSource: () => {} })
     expect(registered).toEqual([])
+  })
+})
+
+describe('slider palette config fields (RS-13)', () => {
+  const COLORS = ['sliderColorStart', 'sliderColorMid', 'sliderColorMax'] as const
+  const PALETTE = {
+    sliderColorStart: '#12D1A0',
+    sliderColorMid: '#4A84FF',
+    sliderColorMax: '#C04BFF',
+    sliderTicks: 'hidden',
+    sliderModelRing: true,
+    sliderParticleShape: 'custom',
+    sliderParticleSymbol: '✧',
+  }
+
+  it('7 字段默认与 DEFAULT_PALETTE / DEFAULT_CONFIG 同源：空色、lit、false、circle、✦', () => {
+    expect(DEFAULT_PALETTE).toEqual({
+      sliderColorStart: '',
+      sliderColorMid: '',
+      sliderColorMax: '',
+      sliderTicks: 'lit',
+      sliderModelRing: false,
+      sliderParticleShape: 'circle',
+      sliderParticleSymbol: '✦',
+    })
+    const parsed = Config(asConfig({}))
+    for (const field of COLORS) {
+      expect(readVolatile(asField<string>(parsed[field]), '?'), field).toBe('')
+      expect(DEFAULT_CONFIG[field], field).toBe('')
+    }
+    expect(readVolatile(asField<string>(parsed.sliderTicks), '?')).toBe('lit')
+    expect(readVolatile(asField<boolean>(parsed.sliderModelRing), true)).toBe(false)
+    expect(readVolatile(asField<string>(parsed.sliderParticleShape), '?')).toBe('circle')
+    expect(readVolatile(asField<string>(parsed.sliderParticleSymbol), '?')).toBe('✦')
+    expect(DEFAULT_CONFIG.sliderTicks).toBe('lit')
+    expect(DEFAULT_CONFIG.sliderModelRing).toBe(false)
+    expect(DEFAULT_CONFIG.sliderParticleShape).toBe('circle')
+    expect(DEFAULT_CONFIG.sliderParticleSymbol).toBe('✦')
+    expect(SLIDER_TICKS).toHaveLength(3)
+    expect(SLIDER_PARTICLE_SHAPES).toHaveLength(4)
+  })
+
+  it('Config 把 7 个新字段作为 live volatile ref 下发（0.1.7 协议）', () => {
+    const parsed = Config(asConfig({}))
+    for (const field of [...COLORS, 'sliderTicks', 'sliderModelRing', 'sliderParticleShape', 'sliderParticleSymbol'] as const) {
+      const value: unknown = parsed[field]
+      expect(typeof value, field).toBe('object')
+      expect(typeof (value as { get?: unknown }).get, field).toBe('function')
+    }
+  })
+
+  it('Config 校验后在册值逐字段读回', () => {
+    const parsed = Config(asConfig(PALETTE))
+    for (const field of COLORS) expect(readVolatile(asField<string>(parsed[field]), '?'), field).toBe(PALETTE[field])
+    expect(readVolatile(asField<string>(parsed.sliderTicks), '?')).toBe('hidden')
+    expect(readVolatile(asField<boolean>(parsed.sliderModelRing), false)).toBe(true)
+    expect(readVolatile(asField<string>(parsed.sliderParticleShape), '?')).toBe('custom')
+    expect(readVolatile(asField<string>(parsed.sliderParticleSymbol), '?')).toBe('✧')
+    for (const shape of SLIDER_PARTICLE_SHAPES) {
+      expect(() => Config(asConfig({ sliderParticleShape: shape }))).not.toThrow()
+    }
+    for (const ticks of SLIDER_TICKS) {
+      expect(() => Config(asConfig({ sliderTicks: ticks }))).not.toThrow()
+    }
+  })
+
+  it('LegacyConfig（≤0.1.6）同 7 字段但为普通值，不是 volatile ref', () => {
+    const parsed = LegacyConfig(asConfig(PALETTE))
+    for (const field of COLORS) {
+      expect(typeof parsed[field], field).toBe('string')
+      expect(parsed[field], field).toBe(PALETTE[field])
+    }
+    expect(parsed.sliderTicks).toBe('hidden')
+    expect(parsed.sliderModelRing).toBe(true)
+    expect(parsed.sliderParticleShape).toBe('custom')
+    expect(parsed.sliderParticleSymbol).toBe('✧')
+    const defaults = LegacyConfig(asConfig({}))
+    for (const field of COLORS) expect(defaults[field], field).toBe('')
+    expect(defaults.sliderTicks).toBe('lit')
+    expect(defaults.sliderModelRing).toBe(false)
+    expect(defaults.sliderParticleShape).toBe('circle')
+    expect(defaults.sliderParticleSymbol).toBe('✦')
+  })
+
+  it('非法 hex / 枚举 / 非布尔 / 非字符串被 Config 与 LegacyConfig 拒绝', () => {
+    for (const bad of ['red', '#fff', '#12345g', '12d1a0', '#12d1a0ff', ' #12d1a0', 123]) {
+      for (const field of COLORS) {
+        expect(() => Config(asConfig({ [field]: bad })), field + '=' + String(bad)).toThrow()
+        expect(() => LegacyConfig(asConfig({ [field]: bad })), field + '=' + String(bad)).toThrow()
+      }
+    }
+    for (const bad of ['glow', 'white', 1, true]) {
+      expect(() => Config(asConfig({ sliderTicks: bad })), 'ticks ' + String(bad)).toThrow()
+      expect(() => LegacyConfig(asConfig({ sliderTicks: bad })), 'ticks ' + String(bad)).toThrow()
+    }
+    for (const bad of ['triangle', 'square', 1, ['star4']]) {
+      expect(() => Config(asConfig({ sliderParticleShape: bad })), 'shape ' + String(bad)).toThrow()
+      expect(() => LegacyConfig(asConfig({ sliderParticleShape: bad })), 'shape ' + String(bad)).toThrow()
+    }
+    for (const bad of ['true', 1, 0, {}]) {
+      expect(() => Config(asConfig({ sliderModelRing: bad })), 'ring ' + String(bad)).toThrow()
+      expect(() => LegacyConfig(asConfig({ sliderModelRing: bad })), 'ring ' + String(bad)).toThrow()
+    }
+    for (const bad of [1, true, ['✦'], {}]) {
+      expect(() => Config(asConfig({ sliderParticleSymbol: bad })), 'symbol ' + String(bad)).toThrow()
+      expect(() => LegacyConfig(asConfig({ sliderParticleSymbol: bad })), 'symbol ' + String(bad)).toThrow()
+    }
+    // Empty strings are legal colors (follow the theme); lowercase/uppercase hex both accepted.
+    expect(() => Config(asConfig({ sliderColorStart: '', sliderColorMid: '#abcdef', sliderColorMax: '#ABCDEF' }))).not.toThrow()
   })
 })

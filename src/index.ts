@@ -62,8 +62,8 @@ import {
 import { describeSettings, readSection, readSectionOf, resolveNamespaceOf } from './settings-read.ts'
 import { registerThinkCommand, type ThinkCommandDeps } from './tui-command.ts'
 import {
-  DEFAULT_APPEARANCE, SLIDER_EFFECTS, SLIDER_THEMES, SLIDER_THUMBS,
-  type SliderEffectId, type SliderThemeId, type SliderThumbId,
+  DEFAULT_APPEARANCE, DEFAULT_PALETTE, SLIDER_EFFECTS, SLIDER_PARTICLE_SHAPES, SLIDER_THEMES, SLIDER_THUMBS, SLIDER_TICKS,
+  type SliderEffectId, type SliderParticleShapeId, type SliderThemeId, type SliderThumbId, type SliderTicksId,
 } from './slider-appearance.ts'
 
 /** One configurer-confirmed capability override for a `provider/model` key. */
@@ -141,6 +141,20 @@ export interface ThinkingLevelsConfig {
   sliderEffect: SliderEffectId | Volatile<SliderEffectId>
   /** Slider thumb: `auto` family match, `block` fallback, or a runner id. */
   sliderThumb: SliderThumbId | Volatile<SliderThumbId>
+  /** Custom level-palette start color (`''` follows the theme; otherwise `#rrggbb`). */
+  sliderColorStart: string | Volatile<string>
+  /** Custom level-palette mid color (`''` follows the theme). */
+  sliderColorMid: string | Volatile<string>
+  /** Custom level-palette max color (`''` follows the theme). */
+  sliderColorMax: string | Volatile<string>
+  /** Passed-tick style: highlight white (default), same as the rest, or hidden. */
+  sliderTicks: SliderTicksId | Volatile<SliderTicksId>
+  /** Whether the model trigger shows the level-colored ring (default false). */
+  sliderModelRing: boolean | Volatile<boolean>
+  /** Particle silhouette for FX and theme particles (default circle). */
+  sliderParticleShape: SliderParticleShapeId | Volatile<SliderParticleShapeId>
+  /** Glyph drawn when `sliderParticleShape` is `custom` (default `✦`). */
+  sliderParticleSymbol: string | Volatile<string>
   /** Configurer-confirmed capability overrides, keyed `provider/model`. */
   models: Record<string, ModelCapabilityOverride>
   /**
@@ -187,6 +201,13 @@ export const Config = z.object({
   sliderTheme: z.union([...SLIDER_THEMES]).default(DEFAULT_APPEARANCE.sliderTheme).volatile(),
   sliderEffect: z.union([...SLIDER_EFFECTS]).default(DEFAULT_APPEARANCE.sliderEffect).volatile(),
   sliderThumb: z.union([...SLIDER_THUMBS]).default(DEFAULT_APPEARANCE.sliderThumb).volatile(),
+  sliderColorStart: z.string().pattern(/^$|^#[0-9a-fA-F]{6}$/).default(DEFAULT_PALETTE.sliderColorStart).volatile(),
+  sliderColorMid: z.string().pattern(/^$|^#[0-9a-fA-F]{6}$/).default(DEFAULT_PALETTE.sliderColorMid).volatile(),
+  sliderColorMax: z.string().pattern(/^$|^#[0-9a-fA-F]{6}$/).default(DEFAULT_PALETTE.sliderColorMax).volatile(),
+  sliderTicks: z.union([...SLIDER_TICKS]).default(DEFAULT_PALETTE.sliderTicks).volatile(),
+  sliderModelRing: z.boolean().default(DEFAULT_PALETTE.sliderModelRing).volatile(),
+  sliderParticleShape: z.union([...SLIDER_PARTICLE_SHAPES]).default(DEFAULT_PALETTE.sliderParticleShape).volatile(),
+  sliderParticleSymbol: z.string().default(DEFAULT_PALETTE.sliderParticleSymbol).volatile(),
   defaultPricing: defaultPricingSchema.volatile(),
   models: modelsSchema,
 })
@@ -212,6 +233,13 @@ export const LegacyConfig = z.object({
   sliderTheme: z.union([...SLIDER_THEMES]).default(DEFAULT_APPEARANCE.sliderTheme),
   sliderEffect: z.union([...SLIDER_EFFECTS]).default(DEFAULT_APPEARANCE.sliderEffect),
   sliderThumb: z.union([...SLIDER_THUMBS]).default(DEFAULT_APPEARANCE.sliderThumb),
+  sliderColorStart: z.string().pattern(/^$|^#[0-9a-fA-F]{6}$/).default(DEFAULT_PALETTE.sliderColorStart),
+  sliderColorMid: z.string().pattern(/^$|^#[0-9a-fA-F]{6}$/).default(DEFAULT_PALETTE.sliderColorMid),
+  sliderColorMax: z.string().pattern(/^$|^#[0-9a-fA-F]{6}$/).default(DEFAULT_PALETTE.sliderColorMax),
+  sliderTicks: z.union([...SLIDER_TICKS]).default(DEFAULT_PALETTE.sliderTicks),
+  sliderModelRing: z.boolean().default(DEFAULT_PALETTE.sliderModelRing),
+  sliderParticleShape: z.union([...SLIDER_PARTICLE_SHAPES]).default(DEFAULT_PALETTE.sliderParticleShape),
+  sliderParticleSymbol: z.string().default(DEFAULT_PALETTE.sliderParticleSymbol),
   defaultPricing: defaultPricingSchema,
   models: modelsSchema,
 })
@@ -276,6 +304,13 @@ interface LiveConfig {
   sliderTheme: SliderThemeId
   sliderEffect: SliderEffectId
   sliderThumb: SliderThumbId
+  sliderColorStart: string
+  sliderColorMid: string
+  sliderColorMax: string
+  sliderTicks: SliderTicksId
+  sliderModelRing: boolean
+  sliderParticleShape: SliderParticleShapeId
+  sliderParticleSymbol: string
   defaultPricing: PricingPolicy
   models: Record<string, ModelCapabilityOverride>
 }
@@ -301,6 +336,13 @@ function resolveLiveConfig(config: ThinkingLevelsConfig): LiveConfig {
     sliderTheme: readVolatile(config.sliderTheme, DEFAULT_APPEARANCE.sliderTheme),
     sliderEffect: readVolatile(config.sliderEffect, DEFAULT_APPEARANCE.sliderEffect),
     sliderThumb: readVolatile(config.sliderThumb, DEFAULT_APPEARANCE.sliderThumb),
+    sliderColorStart: readVolatile(config.sliderColorStart, DEFAULT_PALETTE.sliderColorStart),
+    sliderColorMid: readVolatile(config.sliderColorMid, DEFAULT_PALETTE.sliderColorMid),
+    sliderColorMax: readVolatile(config.sliderColorMax, DEFAULT_PALETTE.sliderColorMax),
+    sliderTicks: readVolatile(config.sliderTicks, DEFAULT_PALETTE.sliderTicks),
+    sliderModelRing: readVolatile(config.sliderModelRing, DEFAULT_PALETTE.sliderModelRing),
+    sliderParticleShape: readVolatile(config.sliderParticleShape, DEFAULT_PALETTE.sliderParticleShape),
+    sliderParticleSymbol: readVolatile(config.sliderParticleSymbol, DEFAULT_PALETTE.sliderParticleSymbol),
     defaultPricing: readVolatile(config.defaultPricing, 'estimate'),
     models: config.models,
   }
