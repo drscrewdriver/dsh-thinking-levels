@@ -1,5 +1,13 @@
 # Changelog
 
+## 4.17.4 (2026-12-19)
+
+**滑条外观三维组合 · RS-3 runner 滑块上线（资产 + auto 匹配 + block 回退）· 正式版（`next` 通道）**
+
+- 汇总 rc.0：新增 9 个 16 帧家族 runner 模块（`src/client/effort-slider/runners/*.ts`，67×92/帧 palette PNG ≤45 KB，`deepseek` 复用 8 帧 whale strip）与生成脚本 `tools/effort-runners.py`；`runners/match.ts` 九家族匹配 + provider 映射；`thumbs.ts` `resolveThumb`（`auto` 匹配→未知 `block`；`block` 28px 圆角方块回退；10 runner 可显式指定，`deepseek-winter` 仅显式）；`EffortSlider` 改 `thumb: ThumbSpec`、根节点 `data-thumb`、runner 独立关键帧/拖动加速/reduced-motion 冻结；`model-panel` 从 `tlSnapshot.sliderThumb` 经 `resolveThumb` 下发。
+- 行为变更：默认 `sliderThumb=auto`，非 DeepSeek 线由白圆 knob 变为家族 runner；可用 `sliderThumb: block` 回退方块滑块；DeepSeek 线默认保持 8 帧鲸鱼娘 runner。
+- 验证：typecheck 0、lint 0、vitest 37 文件 591 例全过、bdd:check 52/52、test:shadow 52/52、build 0（`lib/client.js` 978,599 B）、check:version ok；farm 0.3.0-rc.2 冒烟 auto/block/openai 三组通过，截图与断言见 findings。
+- 按 `next` 通道发布：`next`=4.17.4，`latest` 保持 4.17.1，`dsh-*` 线标签不随之移动，GitHub Release 不设 Latest 徽标。
 ## 4.17.4-rc.0 (2026-12-19)
 
 **滑条外观三维组合 · RS-3 runner 滑块上线（资产 + auto 匹配 + block 回退）**
