@@ -1,5 +1,15 @@
 # Changelog
 
+## 4.17.14-rc.0 (2026-12-19)
+
+**滑条外观三维组合 · RS-13 调色模型 + 7 个宿主 volatile 字段（rc 预发布，`rc` 通道）**
+
+- feat(appearance): `src/slider-appearance.ts` 的 `SliderAppearance` 由 3 字段扩到 10 字段：新增 `SLIDER_TICKS=['lit','same','hidden']`、`SLIDER_PARTICLE_SHAPES=['circle','diamond','star4','custom']`、`DEFAULT_PALETTE`（`sliderColorStart/Mid/Max` 空串=跟随主题、`sliderTicks='lit'`、`sliderModelRing=false`、`sliderParticleShape='circle'`、`sliderParticleSymbol='✦'`）；`normalizeAppearance` 逐字段归一（颜色仅接受 `#rrggbb` 并存小写，符号取首个非空白 code point 空则回落 `✦`，非法枚举/布尔回落默认）；新增 `resolveSliderPalette(themePalette, appearance)`（三段皆空→`null` 走主题原绘制；空段取主题内置代表色）与 `paletteColorAt(palette, fraction)`（0→start、0.5→mid、1→max 分段线性 RGB 插值）。本 rc 仅落模型与配置，渲染接线留 RS-14/RS-15。
+- feat(config): `src/index.ts` 6 处联动追加 7 个宿主配置字段（`ThinkingLevelsConfig`/`Config`/`LegacyConfig`/`DEFAULT_CONFIG`/`LiveConfig`/`resolveLiveConfig`）：三段颜色 `z.string().pattern(/^$|^#[0-9a-fA-F]{6}$/).default('').volatile()`，`sliderTicks`/`sliderParticleShape` 枚举 default，`sliderModelRing` boolean default false，`sliderParticleSymbol` string default `'✦'`；`LegacyConfig` 为普通字段（无 `.volatile()`）。默认值不改变现有外观。
+- 测试：`tests/slider-appearance.spec.ts` 扩至 14 例（10 字段默认/归一/颜色小写/符号首字形/非法回落、4×4×12=192 全合法、三段配色解析与插值端点/中点/分段线性）；`tests/config.spec.ts` 22 例（新增 7 字段默认、volatile refs、legacy 非 volatile、非法 hex/枚举/布尔/字符串被拒绝）；整套 vitest 40 文件 651 例全过，BDD 镜像 58。
+- 验证：typecheck 0、lint 0、vitest 40 文件 651 例、bdd:check 58/58、test:shadow 58、build 0、check:version ok（4.17.14-rc.0）。
+- 本 rc 仅发布到 npm `rc` 标签；正式版随后发布到 `next`，`latest` 保持 4.17.1。
+
 ## 4.17.13 (2026-12-19)
 
 **滑条外观三维组合 · RS-12 文档与三轴全矩阵说明 · 正式版（`next` 通道）**
