@@ -41,7 +41,7 @@ import z from '@deepseek-ai/schemastery';
 import { type EffortId } from './thinking-level.ts';
 import { type PricingPolicy } from './billing-projection.ts';
 import { type PiAiSection } from './takeover-sync.ts';
-import { type SliderEffectId, type SliderThemeId, type SliderThumbId } from './slider-appearance.ts';
+import { type SliderEffectId, type SliderParticleShapeId, type SliderThemeId, type SliderThumbId, type SliderTicksId } from './slider-appearance.ts';
 /** One configurer-confirmed capability override for a `provider/model` key. */
 export interface ModelCapabilityOverride {
     /** Manual override of the vision-model classification (auto: inputModalities). */
@@ -116,6 +116,20 @@ export interface ThinkingLevelsConfig {
     sliderEffect: SliderEffectId | Volatile<SliderEffectId>;
     /** Slider thumb: `auto` family match, `block` fallback, or a runner id. */
     sliderThumb: SliderThumbId | Volatile<SliderThumbId>;
+    /** Custom level-palette start color (`''` follows the theme; otherwise `#rrggbb`). */
+    sliderColorStart: string | Volatile<string>;
+    /** Custom level-palette mid color (`''` follows the theme). */
+    sliderColorMid: string | Volatile<string>;
+    /** Custom level-palette max color (`''` follows the theme). */
+    sliderColorMax: string | Volatile<string>;
+    /** Passed-tick style: highlight white (default), same as the rest, or hidden. */
+    sliderTicks: SliderTicksId | Volatile<SliderTicksId>;
+    /** Whether the model trigger shows the level-colored ring (default false). */
+    sliderModelRing: boolean | Volatile<boolean>;
+    /** Particle silhouette for FX and theme particles (default circle). */
+    sliderParticleShape: SliderParticleShapeId | Volatile<SliderParticleShapeId>;
+    /** Glyph drawn when `sliderParticleShape` is `custom` (default `✦`). */
+    sliderParticleSymbol: string | Volatile<string>;
     /** Configurer-confirmed capability overrides, keyed `provider/model`. */
     models: Record<string, ModelCapabilityOverride>;
     /**
@@ -146,6 +160,13 @@ export declare const Config: z<Schemastery.ObjectS<NoInfer<{
     sliderTheme: z<"radiation" | "mosaic" | "neon" | "harness", "radiation" | "mosaic" | "neon" | "harness", "volatile-defined">;
     sliderEffect: z<"none" | "stardust" | "nova" | "aurora", "none" | "stardust" | "nova" | "aurora", "volatile-defined">;
     sliderThumb: z<"auto" | "deepseek" | "deepseek-winter" | "openai" | "claude" | "gemini" | "grok" | "kimi" | "glm" | "qwen" | "minimax" | "block", "auto" | "deepseek" | "deepseek-winter" | "openai" | "claude" | "gemini" | "grok" | "kimi" | "glm" | "qwen" | "minimax" | "block", "volatile-defined">;
+    sliderColorStart: z<string, string, "volatile-defined">;
+    sliderColorMid: z<string, string, "volatile-defined">;
+    sliderColorMax: z<string, string, "volatile-defined">;
+    sliderTicks: z<"lit" | "same" | "hidden", "lit" | "same" | "hidden", "volatile-defined">;
+    sliderModelRing: z<boolean, boolean, "volatile-defined">;
+    sliderParticleShape: z<"custom" | "circle" | "diamond" | "star4", "custom" | "circle" | "diamond" | "star4", "volatile-defined">;
+    sliderParticleSymbol: z<string, string, "volatile-defined">;
     defaultPricing: z<"off" | "custom" | "estimate" | "cn" | "global", "off" | "custom" | "estimate" | "cn" | "global", "volatile-defined">;
     models: z<import("@deepseek-ai/cosmokit").Dict<{
         vision?: boolean | null | undefined;
@@ -172,6 +193,13 @@ export declare const Config: z<Schemastery.ObjectS<NoInfer<{
     sliderTheme: z<"radiation" | "mosaic" | "neon" | "harness", "radiation" | "mosaic" | "neon" | "harness", "volatile-defined">;
     sliderEffect: z<"none" | "stardust" | "nova" | "aurora", "none" | "stardust" | "nova" | "aurora", "volatile-defined">;
     sliderThumb: z<"auto" | "deepseek" | "deepseek-winter" | "openai" | "claude" | "gemini" | "grok" | "kimi" | "glm" | "qwen" | "minimax" | "block", "auto" | "deepseek" | "deepseek-winter" | "openai" | "claude" | "gemini" | "grok" | "kimi" | "glm" | "qwen" | "minimax" | "block", "volatile-defined">;
+    sliderColorStart: z<string, string, "volatile-defined">;
+    sliderColorMid: z<string, string, "volatile-defined">;
+    sliderColorMax: z<string, string, "volatile-defined">;
+    sliderTicks: z<"lit" | "same" | "hidden", "lit" | "same" | "hidden", "volatile-defined">;
+    sliderModelRing: z<boolean, boolean, "volatile-defined">;
+    sliderParticleShape: z<"custom" | "circle" | "diamond" | "star4", "custom" | "circle" | "diamond" | "star4", "volatile-defined">;
+    sliderParticleSymbol: z<string, string, "volatile-defined">;
     defaultPricing: z<"off" | "custom" | "estimate" | "cn" | "global", "off" | "custom" | "estimate" | "cn" | "global", "volatile-defined">;
     models: z<import("@deepseek-ai/cosmokit").Dict<{
         vision?: boolean | null | undefined;
@@ -206,6 +234,13 @@ export declare const LegacyConfig: z<Schemastery.ObjectS<NoInfer<{
     sliderTheme: z<"radiation" | "mosaic" | "neon" | "harness", "radiation" | "mosaic" | "neon" | "harness", "defined">;
     sliderEffect: z<"none" | "stardust" | "nova" | "aurora", "none" | "stardust" | "nova" | "aurora", "defined">;
     sliderThumb: z<"auto" | "deepseek" | "deepseek-winter" | "openai" | "claude" | "gemini" | "grok" | "kimi" | "glm" | "qwen" | "minimax" | "block", "auto" | "deepseek" | "deepseek-winter" | "openai" | "claude" | "gemini" | "grok" | "kimi" | "glm" | "qwen" | "minimax" | "block", "defined">;
+    sliderColorStart: z<string, string, "defined">;
+    sliderColorMid: z<string, string, "defined">;
+    sliderColorMax: z<string, string, "defined">;
+    sliderTicks: z<"lit" | "same" | "hidden", "lit" | "same" | "hidden", "defined">;
+    sliderModelRing: z<boolean, boolean, "defined">;
+    sliderParticleShape: z<"custom" | "circle" | "diamond" | "star4", "custom" | "circle" | "diamond" | "star4", "defined">;
+    sliderParticleSymbol: z<string, string, "defined">;
     defaultPricing: z<"off" | "custom" | "estimate" | "cn" | "global", "off" | "custom" | "estimate" | "cn" | "global", "defined">;
     models: z<import("@deepseek-ai/cosmokit").Dict<{
         vision?: boolean | null | undefined;
@@ -232,6 +267,13 @@ export declare const LegacyConfig: z<Schemastery.ObjectS<NoInfer<{
     sliderTheme: z<"radiation" | "mosaic" | "neon" | "harness", "radiation" | "mosaic" | "neon" | "harness", "defined">;
     sliderEffect: z<"none" | "stardust" | "nova" | "aurora", "none" | "stardust" | "nova" | "aurora", "defined">;
     sliderThumb: z<"auto" | "deepseek" | "deepseek-winter" | "openai" | "claude" | "gemini" | "grok" | "kimi" | "glm" | "qwen" | "minimax" | "block", "auto" | "deepseek" | "deepseek-winter" | "openai" | "claude" | "gemini" | "grok" | "kimi" | "glm" | "qwen" | "minimax" | "block", "defined">;
+    sliderColorStart: z<string, string, "defined">;
+    sliderColorMid: z<string, string, "defined">;
+    sliderColorMax: z<string, string, "defined">;
+    sliderTicks: z<"lit" | "same" | "hidden", "lit" | "same" | "hidden", "defined">;
+    sliderModelRing: z<boolean, boolean, "defined">;
+    sliderParticleShape: z<"custom" | "circle" | "diamond" | "star4", "custom" | "circle" | "diamond" | "star4", "defined">;
+    sliderParticleSymbol: z<string, string, "defined">;
     defaultPricing: z<"off" | "custom" | "estimate" | "cn" | "global", "off" | "custom" | "estimate" | "cn" | "global", "defined">;
     models: z<import("@deepseek-ai/cosmokit").Dict<{
         vision?: boolean | null | undefined;

@@ -1,5 +1,15 @@
 # Changelog
 
+## 4.17.13 (2026-12-19)
+
+**滑条外观三维组合 · RS-12 文档与三轴全矩阵说明 · 正式版（`next` 通道）**
+
+- 汇总 rc：`README.md` + `README.zh.md` 新增「滑条外观 / Slider appearance」节，说明 4 主题、4 特效（含无特效）、auto 9 家族匹配 + 10 runner、方块回退、实时预览舞台与恢复默认、只读与配置示例；新增实测截图 `assets/slider-appearance.png`、`assets/slider-appearance-default.png`；清理 CHANGELOG 重复的 `## 4.17.12` 节。
+- farm 全矩阵冒烟（0.3.0-rc.2 + 4.17.13-rc.0 tgz，`takeoverUi: true` 插件详情页与 `takeoverUi: false` 会话内滑条）：按主题逐组遍历 4 主题 × {none, stardust, aurora} × {auto, block, deepseek, claude}，断言 `data-theme/data-effect/data-thumb`、`role=slider`/aria、none 无 `[data-effect-layer]`、block 无 runner、预览拖拽不改宿主配置，截图 `rs12-m-*.png` 与 `rs12-session-*.png`；console 空（过滤 favicon/addLanguage）。
+- 同时合入 RS-13 前置（不改变默认外观）：`be5b29e feat(appearance): add slider palette and tick model` 将 `SliderAppearance` 由 3 字段扩为 10 字段（新增 `SLIDER_TICKS`、`SLIDER_PARTICLE_SHAPES`、`DEFAULT_PALETTE`、`resolveSliderPalette`/`paletteColorAt` 与逐字段归一）；`e12338b feat(config): add slider palette fields to volatile config` 在宿主 `src/index.ts` 6 处联动追加 7 个 volatile 字段，`tests/config.spec.ts` 22 例覆盖默认/volatile/legacy/非法拒绝。默认 `''/''/''/lit/false/circle/'✦'` 时既有渲染路径不变。
+- 验证：typecheck 0、lint 0、vitest 40 文件 651 例全过、bdd:check 58/58、test:shadow 58、build 0、check:version ok（4.17.13）。
+- 按 `next` 通道发布：`next`=4.17.13，`latest` 保持 4.17.1，`dsh-*` 线标签不随之移动，GitHub Release 不设 Latest 徽标。
+
 ## 4.17.13-rc.0 (2026-12-19)
 
 **滑条外观三维组合 · RS-12 文档与三轴全矩阵说明（rc 预发布，`rc` 通道）**
