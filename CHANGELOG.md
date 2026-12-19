@@ -1,5 +1,13 @@
 # Changelog
 
+## 4.17.12-rc.0 (2026-12-19)
+
+**滑条外观三维组合 · RS-11 特效/滑块选择器 + 恢复默认（rc 预发布，`rc` 通道）**
+
+- feat(card): `SliderAppearanceCard` 在 4 张主题卡之后新增：4 个特效 chip（无特效/星尘/星爆/极光，`role=radio`、`data-effect`）与 12 个滑块选项（自动匹配/方块滑块/10 个 runner，`role=radio`、`data-thumb`），选中态由 `sliderAppearanceOf(value)` 逐轴回显并同步到 `SliderPreview` 的 `theme/effect/thumb`；点选分别经 `write('sliderEffect'|'sliderThumb', v)` 写入；「恢复默认」一次写回 `DEFAULT_APPEARANCE` 三值（radiation/none/auto）；只读时全部控件禁用且不写值。
+- 10 语（zh/en/ja/ko/fr/de/it/ru/es/pt）各新增 18 个 `appearance.effects/effect.*/thumbs/thumb.*` 键；`tests/appearance-card.spec.tsx` 扩至 15 例（4 特效 + 12 滑块渲染/回显/逐项写入、恢复默认三值、只读禁用、ThinkingLevelsCard 经 `writeTl` 乐观更新并回落）。
+- 验证：typecheck 0、lint 0、vitest 39 文件 634 例全过、bdd:check 58/58、test:shadow 58、build 0（`lib/client.js` 1,030,282 B）、check:version ok（4.17.12-rc.0）。
+- 本 rc 仅发布到 npm `rc` 标签；正式版随后发布到 `next`，`latest` 保持 4.17.1。
 ## 4.17.11 (2026-12-19)
 
 **滑条外观三维组合 · RS-10 设置卡「滑条外观」组：实时预览舞台 + 4 主题卡 · 正式版（`next` 通道）**
