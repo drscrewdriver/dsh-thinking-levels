@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Volatile } from '@deepseek-ai/cosmokit'
-import { Config, DEFAULT_CONFIG, installLegacySection, readVolatile } from '../src/index.ts'
+import { Config, DEFAULT_CONFIG, LegacyConfig, installLegacySection, readVolatile } from '../src/index.ts'
+import { DEFAULT_APPEARANCE, RUNNER_IDS, SLIDER_EFFECTS, SLIDER_THEMES, SLIDER_THUMBS } from '../src/slider-appearance.ts'
 
 /** Partial configs ride the wire untrusted; type level only sees full ones. */
 const asConfig = (patch: Record<string, unknown>) => patch as never
@@ -20,12 +21,18 @@ describe('plugin config schema', () => {
     expect(readVolatile(asField<boolean>(parsed.takeoverUi), false)).toBe(DEFAULT_CONFIG.takeoverUi)
     expect(DEFAULT_CONFIG.contextRing).toBe(true)
     expect(readVolatile(asField<boolean>(parsed.contextRing), true)).toBe(DEFAULT_CONFIG.contextRing)
+    expect(readVolatile(asField<string>(parsed.sliderTheme), '')).toBe(DEFAULT_CONFIG.sliderTheme)
+    expect(readVolatile(asField<string>(parsed.sliderEffect), '')).toBe(DEFAULT_CONFIG.sliderEffect)
+    expect(readVolatile(asField<string>(parsed.sliderThumb), '')).toBe(DEFAULT_CONFIG.sliderThumb)
+    expect(DEFAULT_CONFIG.sliderTheme).toBe('radiation')
+    expect(DEFAULT_CONFIG.sliderEffect).toBe('none')
+    expect(DEFAULT_CONFIG.sliderThumb).toBe('auto')
     expect(parsed.models).toEqual(DEFAULT_CONFIG.models)
   })
 
   it('hands the runtime-adjustable fields over as live volatile refs (0.1.7 protocol)', () => {
     const parsed = Config(asConfig({}))
-    for (const field of ['enabled', 'level', 'allowDowngrade', 'allowUpgrade', 'takeoverUi', 'contextRing'] as const) {
+    for (const field of ['enabled', 'level', 'allowDowngrade', 'allowUpgrade', 'takeoverUi', 'contextRing', 'sliderTheme', 'sliderEffect', 'sliderThumb'] as const) {
       const value: unknown = parsed[field]
       expect(typeof value, field).toBe('object')
       expect(typeof (value as { get?: unknown }).get, field).toBe('function')
@@ -83,6 +90,64 @@ describe('plugin config schema', () => {
   })
 })
 
+
+describe('slider appearance config axes (RS-2)', () => {
+  it('默认值三轴：radiation / none / auto（Config 与 DEFAULT_CONFIG / DEFAULT_APPEARANCE 同源）', () => {
+    expect(DEFAULT_APPEARANCE).toEqual({ sliderTheme: 'radiation', sliderEffect: 'none', sliderThumb: 'auto' })
+    const parsed = Config(asConfig({}))
+    expect(readVolatile(asField<string>(parsed.sliderTheme), '?')).toBe('radiation')
+    expect(readVolatile(asField<string>(parsed.sliderEffect), '?')).toBe('none')
+    expect(readVolatile(asField<string>(parsed.sliderThumb), '?')).toBe('auto')
+  })
+
+  it('在册取值经 Config 校验后读回原值（示例：neon / aurora / deepseek-winter）', () => {
+    const parsed = Config(asConfig({
+      sliderTheme: 'neon', sliderEffect: 'aurora', sliderThumb: 'deepseek-winter',
+    }))
+    expect(readVolatile(asField<string>(parsed.sliderTheme), '?')).toBe('neon')
+    expect(readVolatile(asField<string>(parsed.sliderEffect), '?')).toBe('aurora')
+    expect(readVolatile(asField<string>(parsed.sliderThumb), '?')).toBe('deepseek-winter')
+  })
+
+  it('三轴全部在册取值都能通过 Config 与 LegacyConfig', () => {
+    for (const sliderTheme of SLIDER_THEMES) {
+      for (const sliderEffect of SLIDER_EFFECTS) {
+        for (const sliderThumb of SLIDER_THUMBS) {
+          const patch = { sliderTheme, sliderEffect, sliderThumb }
+          expect(() => Config(asConfig(patch)), JSON.stringify(patch)).not.toThrow()
+          expect(() => LegacyConfig(asConfig(patch)), JSON.stringify(patch)).not.toThrow()
+        }
+      }
+    }
+    expect(RUNNER_IDS).toHaveLength(10)
+  })
+
+  it('LegacyConfig（≤0.1.6）同三字段但为普通值、非 volatile ref', () => {
+    const parsed = LegacyConfig(asConfig({ sliderTheme: 'mosaic', sliderEffect: 'stardust', sliderThumb: 'qwen' }))
+    for (const field of ['sliderTheme', 'sliderEffect', 'sliderThumb'] as const) {
+      const value: unknown = parsed[field]
+      expect(typeof value, field).toBe('string')
+      expect(typeof (value as { get?: unknown }).get, field).toBe('undefined')
+    }
+    expect(parsed.sliderTheme).toBe('mosaic')
+    expect(parsed.sliderEffect).toBe('stardust')
+    expect(parsed.sliderThumb).toBe('qwen')
+    const defaults = LegacyConfig(asConfig({}))
+    expect(defaults.sliderTheme).toBe('radiation')
+    expect(defaults.sliderEffect).toBe('none')
+    expect(defaults.sliderThumb).toBe('auto')
+  })
+
+  it('非法值被 schema 拒绝（两代表单一致）', () => {
+    expect(() => Config(asConfig({ sliderTheme: 'codex' }))).toThrow()
+    expect(() => Config(asConfig({ sliderEffect: 'halo' }))).toThrow()
+    expect(() => Config(asConfig({ sliderThumb: 'robot' }))).toThrow()
+    expect(() => Config(asConfig({ sliderTheme: 1 }))).toThrow()
+    expect(() => LegacyConfig(asConfig({ sliderTheme: 'codex' }))).toThrow()
+    expect(() => LegacyConfig(asConfig({ sliderEffect: 'inferno' }))).toThrow()
+    expect(() => LegacyConfig(asConfig({ sliderThumb: 'robot' }))).toThrow()
+  })
+})
 describe('legacy settings install predicate (≤0.1.6 imperative face)', () => {
   /** Minimal ctx stub: captures inject deps, invokes the callback with the given scope object. */
   function stubCtx(settingsService: unknown): { ctx: unknown; registered: string[]; deps: string[][] } {

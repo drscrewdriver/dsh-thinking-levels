@@ -61,6 +61,10 @@ import {
 } from './takeover-sync.ts'
 import { describeSettings, readSection, readSectionOf, resolveNamespaceOf } from './settings-read.ts'
 import { registerThinkCommand, type ThinkCommandDeps } from './tui-command.ts'
+import {
+  DEFAULT_APPEARANCE, SLIDER_EFFECTS, SLIDER_THEMES, SLIDER_THUMBS,
+  type SliderEffectId, type SliderThemeId, type SliderThumbId,
+} from './slider-appearance.ts'
 
 /** One configurer-confirmed capability override for a `provider/model` key. */
 export interface ModelCapabilityOverride {
@@ -131,6 +135,12 @@ export interface ThinkingLevelsConfig {
    * while `takeoverUi` seats the plugin's ModelPanel.
    */
   contextRing: boolean | Volatile<boolean>
+  /** Track theme for the effort slider (default `radiation`). */
+  sliderTheme: SliderThemeId | Volatile<SliderThemeId>
+  /** Optional second-layer slider FX (default `none`). */
+  sliderEffect: SliderEffectId | Volatile<SliderEffectId>
+  /** Slider thumb: `auto` family match, `block` fallback, or a runner id. */
+  sliderThumb: SliderThumbId | Volatile<SliderThumbId>
   /** Configurer-confirmed capability overrides, keyed `provider/model`. */
   models: Record<string, ModelCapabilityOverride>
   /**
@@ -174,6 +184,9 @@ export const Config = z.object({
   takeover: z.boolean().default(false).volatile(),
   takeoverUi: z.boolean().default(false).volatile(),
   contextRing: z.boolean().default(true).volatile(),
+  sliderTheme: z.union([...SLIDER_THEMES]).default(DEFAULT_APPEARANCE.sliderTheme).volatile(),
+  sliderEffect: z.union([...SLIDER_EFFECTS]).default(DEFAULT_APPEARANCE.sliderEffect).volatile(),
+  sliderThumb: z.union([...SLIDER_THUMBS]).default(DEFAULT_APPEARANCE.sliderThumb).volatile(),
   defaultPricing: defaultPricingSchema.volatile(),
   models: modelsSchema,
 })
@@ -196,6 +209,9 @@ export const LegacyConfig = z.object({
   takeover: z.boolean().default(false),
   takeoverUi: z.boolean().default(false),
   contextRing: z.boolean().default(true),
+  sliderTheme: z.union([...SLIDER_THEMES]).default(DEFAULT_APPEARANCE.sliderTheme),
+  sliderEffect: z.union([...SLIDER_EFFECTS]).default(DEFAULT_APPEARANCE.sliderEffect),
+  sliderThumb: z.union([...SLIDER_THUMBS]).default(DEFAULT_APPEARANCE.sliderThumb),
   defaultPricing: defaultPricingSchema,
   models: modelsSchema,
 })
@@ -212,6 +228,7 @@ export const DEFAULT_CONFIG: ThinkingLevelsConfig = {
   takeover: false,
   takeoverUi: false,
   contextRing: true,
+  ...DEFAULT_APPEARANCE,
   defaultPricing: 'estimate',
   models: {},
 }
@@ -256,6 +273,9 @@ interface LiveConfig {
   takeover: boolean
   takeoverUi: boolean
   contextRing: boolean
+  sliderTheme: SliderThemeId
+  sliderEffect: SliderEffectId
+  sliderThumb: SliderThumbId
   defaultPricing: PricingPolicy
   models: Record<string, ModelCapabilityOverride>
 }
@@ -278,6 +298,9 @@ function resolveLiveConfig(config: ThinkingLevelsConfig): LiveConfig {
     takeover: readVolatile(config.takeover, false),
     takeoverUi: readVolatile(config.takeoverUi, false),
     contextRing: readVolatile(config.contextRing, true),
+    sliderTheme: readVolatile(config.sliderTheme, DEFAULT_APPEARANCE.sliderTheme),
+    sliderEffect: readVolatile(config.sliderEffect, DEFAULT_APPEARANCE.sliderEffect),
+    sliderThumb: readVolatile(config.sliderThumb, DEFAULT_APPEARANCE.sliderThumb),
     defaultPricing: readVolatile(config.defaultPricing, 'estimate'),
     models: config.models,
   }
