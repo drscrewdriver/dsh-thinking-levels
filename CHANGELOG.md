@@ -1,5 +1,14 @@
 # Changelog
 
+## 4.17.11 (2026-12-19)
+
+**滑条外观三维组合 · RS-10 设置卡「滑条外观」组：实时预览舞台 + 4 主题卡 · 正式版（`next` 通道）**
+
+- 汇总 rc：新增 `src/client/preview.tsx`（`SliderPreview`：固定示例 stops `off/low/high/max`、本地 value 初值 `high`、`onCommit` 只 `setState`、`data-preview`/`data-preview-value`/`data-preview-replay`、`replayKey` 重挂载）与 `src/client/appearance-card.tsx`（`SliderAppearanceCard`：预览舞台 + 4 张 `role="radio"` 主题卡 `radiation/mosaic/neon/harness` + 本地「重播」+ 「恢复默认」写回 `DEFAULT_APPEARANCE` 三值；`readonly` 全禁用且处理器短路）。
+- `card.tsx` 把 `sliderTheme/sliderEffect/sliderThumb` 纳入 `pendingTl`/`writeTl` 并在 `contextRing` 说明后渲染外观组；`locales.ts` 10 语各新增 9 个 `appearance.*` 键。测试新增 `tests/appearance-card.spec.tsx` 10 例、`tests/card-gate.spec.tsx` 22 例，整套 vitest 39 文件 629 例全过，BDD 镜像 58（新增 `appearance-card.feature`、`preview.feature`）。
+- farm 冒烟（0.3.0-rc.2 + rc.0 tgz，`takeoverUi: true` 插件详情页「思考档位」）：截图 `rs10-card-open.png` 见「滑条外观」标题/提示/预览舞台（Off/Low/High/Max，初始 High）/重播/轨道主题 4 卡（辐射、粒子墙、霓虹胶囊、深海光链）/恢复默认；4 张主题卡 `role=radio`，初始仅 `radiation` `aria-checked=true`、`data-theme=radiation`、`data-effect=none`、`data-thumb=block`；拖预览到 94% 后 `data-preview-value=max`、`aria-valuenow=3/aria-valuemax=3`、`aria-valuetext=Max`，`aria-checked` 仍仅 `radiation`，`cordis.patch.yml` 逐字节未变（0 写入）；点「粒子墙」主题卡后仅 `mosaic` `aria-checked=true`、预览滑块 `data-theme=mosaic`、`cordis.patch.yml` 仅新增 `sliderTheme: mosaic`；console 空（allEvents=7）；截图 `rs10-card-preview-dragged.png`、`rs10-card-theme-mosaic.png`（已肉眼确认粒子墙预览与选中态）。
+- 验证：build 0（`lib/client.js` 1,020,762 B）、typecheck 0、lint 0、vitest 39 文件 629 例全过、bdd:check 58/58、test:shadow 58、check:version ok 4.17.11。
+- 按 `next` 通道发布：`next`=4.17.11，`latest` 保持 4.17.1，`rc`=4.17.11-rc.0；`dsh-*` 线标签不随之移动，GitHub Release 不设 Latest 徽标。
 ## 4.17.11-rc.0 (2026-12-19)
 
 **滑条外观三维组合 · RS-10 设置卡「滑条外观」组：实时预览舞台 + 4 主题卡（rc 预发布，`rc` 通道）**
