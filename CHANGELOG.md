@@ -1,5 +1,14 @@
 # Changelog
 
+## 4.17.6-rc.0 (2026-12-19)
+
+**滑条外观三维组合 · RS-5 neon 胶囊主题**
+
+- feat(effort-slider): 新增 `src/client/effort-slider/themes/neon.tsx`（`NEON_THEME_ID='neon'`）：平涂强调色胶囊轨道（`border-radius:999px`，深色 `#3567ff` / 浅色 `#4b82ff`），轨道内 canvas 星尘（档位越高粒子越多越亮，顶档额外提亮，reduced-motion 冻结为静态帧），满档通过 `dsh-tl-neon-wipe` 的 CSS `mask-image` 软边擦除层叠加扫掠；样式全部按 `.dsh-tl-zone[data-theme="neon"]` 作用域注入。
+- feat(effort-slider): `themes/index.ts` 注册 `neon` 并导出 `NEON_THEME` / `NEON_CSS` / `drawNeon` / `NeonTrack`，配置 `sliderTheme: neon` 不再回退 `radiation`；`EffortSlider` 根节点 `data-theme="neon"`，无 radiation flare/fill。
+- 测试：`tests/effort-slider-appearance.spec.tsx` 扩至 17 例（注册表、neon 节点/擦除层/星尘 canvas、`drawNeon` 档位与 reduced-motion 断言）；全套 vitest 37 文件 597 例通过；BDD 镜像 54 个。
+- 验证：typecheck 0、lint 0、vitest 37 文件 597 例全过、bdd:check 54/54、test:shadow 54/54、build 0（`lib/client.js` 988,967 B）、check:version ok。
+- 本 rc 仅发布到 `rc` 标签（正式版通道为 `next`，不动 `latest` 与 `dsh-*` 线标签）。
 ## 4.17.5 (2026-12-19)
 
 **滑条外观三维组合 · RS-4 主题轴 + mosaic 粒子墙主题 · 正式版（`next` 通道）**
