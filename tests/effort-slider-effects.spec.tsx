@@ -1,0 +1,322 @@
+/**
+ * RS-7 appearance axis: the opt-in overlay effect layer — registry, host
+ * wiring (`effect` prop, `data-effect`, `[data-effect-layer]`, rAF counts) and
+ * the stardust painter (ribbon, drifting points, four-point stars, breathing
+ * core, stop tint, reduced motion).
+ */
+import { afterEach, describe, expect, it } from 'vitest'
+import { createElement } from 'react'
+import { act, create } from 'react-test-renderer'
+import { EffortSlider } from '../src/client/effort-slider/index.tsx'
+import {
+  drawStardust, EFFECTS, EFFECT_CANVAS_STYLE, NONE_EFFECT, resolveEffect, stardustTint,
+} from '../src/client/effort-slider/effects.ts'
+import type { EffectDrawState } from '../src/client/effort-slider/effects.ts'
+
+const t = (key: string): string => key
+const STOPS = [{ id: 'auto', name: 'Auto' }, { id: 'low', name: 'Low' }, { id: 'high', name: 'High' }]
+
+const headChildren: { tag: string; id: string; textContent: string }[] = []
+const docStub = {
+  documentElement: { lang: 'en' },
+  getElementById: (id: string) => headChildren.find((el) => el.id === id) ?? null,
+  createElement: (tag: string) => ({ tag, id: '', textContent: '' }),
+  head: { appendChild: (el: { tag: string; id: string; textContent: string }) => { headChildren.push(el) } },
+  body: { attributes: true, hasAttribute: () => false },
+}
+;(globalThis as { document?: unknown }).document = docStub
+
+interface JsonNode { type: string; props: Record<string, unknown>; children: (JsonNode | string)[] | null }
+
+function walk(node: unknown, visit: (n: JsonNode) => void): void {
+  if (node === null || node === undefined || typeof node === 'string') return
+  if (Array.isArray(node)) { for (const child of node) walk(child, visit); return }
+  const json = node as JsonNode
+  visit(json)
+  if (Array.isArray(json.children)) walk(json.children, visit)
+}
+
+function findAll(root: unknown, pred: (n: JsonNode) => boolean): JsonNode[] {
+  const out: JsonNode[] = []
+  walk(root, (n) => { if (pred(n)) out.push(n) })
+  return out
+}
+
+function renderSlider(effect?: Parameters<typeof EffortSlider>[0]['effect'], theme?: Parameters<typeof EffortSlider>[0]['theme']) {
+  let tree: ReturnType<typeof create> | undefined
+  act(() => {
+    tree = create(createElement(EffortSlider, {
+      stops: STOPS, value: 'low', thumb: { kind: 'runner', id: 'deepseek' }, theme, effect, disabled: false, onCommit: () => {}, t,
+    }))
+  })
+  return { tree, json: tree?.toJSON() as unknown as JsonNode }
+}
+
+describe('effort-slider/effects: 注册表与宿主接线', () => {
+  it('none 与 stardust 注册正确，未知/未落地的特效回退为无特效', () => {
+    expect(EFFECTS.none).toBe(NONE_EFFECT)
+    expect(NONE_EFFECT).toMatchObject({ id: 'none', animate: false })
+    expect(NONE_EFFECT.draw).toBeUndefined()
+    expect(EFFECTS.stardust.id).toBe('stardust')
+    expect(EFFECTS.stardust.animate).toBe(true)
+    expect(EFFECTS.stardust.draw).toBe(drawStardust)
+    expect(resolveEffect('none')).toBe(NONE_EFFECT)
+    expect(resolveEffect('stardust')).toBe(EFFECTS.stardust)
+    expect(resolveEffect('nova')).toBe(NONE_EFFECT)
+    expect(resolveEffect('bogus')).toBe(NONE_EFFECT)
+    expect(EFFECT_CANVAS_STYLE).toMatchObject({ position: 'absolute', pointerEvents: 'none', mixBlendMode: 'screen' })
+  })
+
+  it('默认 effect=none 时不渲染特效 canvas；stardust 渲染 [data-effect-layer] 且根节点带 data-effect', () => {
+    const none = renderSlider()
+    expect(none.json.props['data-effect']).toBe('none')
+    expect(none.json.props.role).toBe('slider')
+    expect(findAll(none.json, (n) => n.props['data-effect-layer'] !== undefined)).toHaveLength(0)
+    act(() => { none.tree?.unmount() })
+
+    const star = renderSlider('stardust', 'radiation')
+    expect(star.json.props['data-effect']).toBe('stardust')
+    expect(star.json.props['data-theme']).toBe('radiation')
+    const layers = findAll(star.json, (n) => n.props['data-effect-layer'] !== undefined)
+    expect(layers).toHaveLength(1)
+    expect(layers[0]?.type).toBe('canvas')
+    expect(layers[0]?.props['data-effect-layer']).toBe('stardust')
+    expect(layers[0]?.props.style).toEqual(EFFECT_CANVAS_STYLE)
+    act(() => { star.tree?.unmount() })
+
+    const unknown = renderSlider('aurora', 'mosaic')
+    expect(unknown.json.props['data-effect']).toBe('none')
+    expect(findAll(unknown.json, (n) => n.props['data-effect-layer'] !== undefined)).toHaveLength(0)
+    act(() => { unknown.tree?.unmount() })
+  })
+
+  it('effect 轴与四主题正交：每个已注册主题都能带 stardust 层渲染', () => {
+    for (const theme of ['radiation', 'mosaic', 'neon', 'harness'] as const) {
+      const { tree, json } = renderSlider('stardust', theme)
+      expect(json.props['data-theme']).toBe(theme)
+      expect(json.props['data-effect']).toBe('stardust')
+      expect(findAll(json, (n) => n.props['data-effect-layer'] === 'stardust')).toHaveLength(1)
+      act(() => { tree?.unmount() })
+    }
+  })
+})
+
+const originalWindow = (globalThis as { window?: unknown }).window
+const originalRO = (globalThis as { ResizeObserver?: unknown }).ResizeObserver
+const originalMO = (globalThis as { MutationObserver?: unknown }).MutationObserver
+
+afterEach(() => {
+  ;(globalThis as { window?: unknown }).window = originalWindow
+  ;(globalThis as { ResizeObserver?: unknown }).ResizeObserver = originalRO
+  ;(globalThis as { MutationObserver?: unknown }).MutationObserver = originalMO
+})
+
+interface Recorder {
+  fills: { style: string; arcs: number[][]; lines: number[] }[]
+  gradients: { label: string; stops: string[] }[]
+  cleared: number[][]
+}
+
+function makeContext(): { ctx: CanvasRenderingContext2D; rec: Recorder } {
+  const rec: Recorder = { fills: [], gradients: [], cleared: [] }
+  let pendingArcs: number[][] = []
+  let pendingLines: number[] = []
+  const ctx = {
+    fillStyle: '' as unknown, strokeStyle: '' as unknown, lineWidth: 1, lineCap: '',
+    clearRect: (x: number, y: number, w: number, h: number) => { rec.cleared.push([x, y, w, h]) },
+    save: () => {},
+    restore: () => {},
+    beginPath: () => { pendingArcs = []; pendingLines = [] },
+    closePath: () => {},
+    moveTo: (x: number, y: number) => { pendingLines.push(x, y) },
+    lineTo: (x: number, y: number) => { pendingLines.push(x, y) },
+    arc: (x: number, y: number, r: number) => { pendingArcs.push([x, y, r]) },
+    fill: () => {
+      const style = typeof ctx.fillStyle === 'string'
+        ? ctx.fillStyle
+        : `[${(ctx.fillStyle as unknown as { label: string }).label}]`
+      rec.fills.push({ style, arcs: pendingArcs.slice(), lines: pendingLines.slice() })
+    },
+    stroke: () => {},
+    rect: () => {},
+    clip: () => {},
+    ellipse: () => {},
+    translate: () => {},
+    rotate: () => {},
+    scale: () => {},
+    fillRect: () => {},
+    setTransform: () => {},
+    createLinearGradient: () => {
+      const g = { label: 'linear', stops: [] as string[], addColorStop: (_o: number, c: string) => { g.stops.push(c) } }
+      rec.gradients.push(g)
+      return g
+    },
+    createRadialGradient: () => {
+      const g = { label: 'radial', stops: [] as string[], addColorStop: (_o: number, c: string) => { g.stops.push(c) } }
+      rec.gradients.push(g)
+      return g
+    },
+  } as unknown as CanvasRenderingContext2D
+  return { ctx, rec }
+}
+
+function paint(index: number, top = false, time = 0, reducedMotion = true, count = 3, dragging = false, width = 168, height = 62) {
+  const { ctx, rec } = makeContext()
+  const state: EffectDrawState = {
+    fraction: count <= 1 ? 0 : index / (count - 1), index, count, top, dragging, reducedMotion,
+  }
+  drawStardust(ctx, width, height, time, state)
+  const pointFills = rec.fills.filter((f) => f.arcs.some((a) => a[2] === 0.9 || a[2] === 1.5))
+  const sparkleFills = rec.fills.filter((f) => f.style.startsWith('rgba(255, 250, 240'))
+  const ribbonFills = rec.fills.filter((f) => f.style === '[linear]')
+  const radialFills = rec.fills.filter((f) => f.style === '[radial]')
+  const coreFills = rec.fills.filter((f) => f.style.startsWith('rgba(255, 255, 255'))
+  const linear = rec.gradients.filter((g) => g.label === 'linear')
+  const radial = rec.gradients.filter((g) => g.label === 'radial')
+  return { rec, pointFills, sparkleFills, ribbonFills, radialFills, coreFills, linear, radial }
+}
+
+describe('effort-slider/effects: stardust 绘制', () => {
+  it('stardustTint 三段插值：低档冷蓝、中档紫、顶档暖金，并夹紧范围', () => {
+    expect(stardustTint(0)).toEqual([118, 186, 255])
+    expect(stardustTint(0.5)).toEqual([186, 148, 255])
+    expect(stardustTint(1)).toEqual([255, 208, 132])
+    expect(stardustTint(-3)).toEqual([118, 186, 255])
+    expect(stardustTint(9)).toEqual([255, 208, 132])
+    const quarter = stardustTint(0.25)
+    expect(quarter[0]).toBeGreaterThan(118)
+    expect(quarter[0]).toBeLessThan(186)
+    const threeQuarter = stardustTint(0.75)
+    expect(threeQuarter[2]).toBeGreaterThan(132)
+    expect(threeQuarter[2]).toBeLessThan(255)
+  })
+
+  it('空尺寸只清屏不绘制', () => {
+    const { rec } = paint(0, false, 0, true, 3, false, 0, 0)
+    expect(rec.fills).toHaveLength(0)
+    expect(rec.gradients).toHaveLength(0)
+    expect(rec.cleared).toEqual([[0, 0, 0, 0]])
+  })
+
+  it('柔光丝带 + 四角星 + 星核：线性渐变 5 色标、每帧一个径向渐变核心、四角星随档位增多', () => {
+    const low = paint(0)
+    const high = paint(2)
+    const top = paint(2, true)
+    expect(low.rec.cleared).toEqual([[0, 0, 168, 62]])
+    expect(low.ribbonFills).toHaveLength(1)
+    expect(low.linear).toHaveLength(1)
+    expect(low.linear[0]?.stops).toHaveLength(5)
+    expect(low.linear[0]?.stops[0]).toBe('rgba(118, 186, 255, 0)')
+    // Four-point stars are drawn as an eight-vertex closed polygon.
+    for (const s of low.sparkleFills) expect(s.lines).toHaveLength(16)
+    expect(low.sparkleFills).toHaveLength(2)
+    expect(high.sparkleFills).toHaveLength(5)
+    expect(top.sparkleFills).toHaveLength(6)
+    expect(low.radial).toHaveLength(1)
+    expect(low.radial[0]?.stops).toEqual([
+      'rgba(255, 255, 255, 0.95)', 'rgba(118, 186, 255, 0.72)', 'rgba(118, 186, 255, 0)',
+    ])
+    expect(high.radial[0]?.stops[1]).toBe('rgba(255, 208, 132, 0.72)')
+    expect(top.radial[0]?.stops[1]).toBe('rgba(255, 208, 132, 0.72)')
+    expect(low.radialFills).toHaveLength(1)
+    expect(low.coreFills).toHaveLength(1)
+  })
+
+  it('漂移星点：数量与亮度随档位上升，顶档再追加；颜色随档位从冷蓝到暖金', () => {
+    const low = paint(0)
+    const mid = paint(1)
+    const high = paint(2)
+    const top = paint(2, true)
+    expect(low.pointFills.length).toBe(10)
+    expect(mid.pointFills.length).toBeGreaterThan(low.pointFills.length)
+    expect(high.pointFills.length).toBeGreaterThan(mid.pointFills.length)
+    expect(top.pointFills.length).toBe(high.pointFills.length + 10)
+    const alpha = (style: string): number => Number(style.slice(style.lastIndexOf(', ') + 2, -1))
+    const mean = (fills: { style: string }[]): number => fills.reduce((sum, f) => sum + alpha(f.style), 0) / fills.length
+    expect(mean(high.pointFills)).toBeGreaterThan(mean(low.pointFills))
+    expect(low.pointFills[0]?.style).toMatch(/^rgba\(118, 186, 255, /)
+    expect(mid.pointFills[0]?.style).toMatch(/^rgba\(186, 148, 255, /)
+    expect(high.pointFills[0]?.style).toMatch(/^rgba\(255, 208, 132, /)
+    // Star points are sprinkled across the zone; the top stop adds brighter dust.
+    expect(top.pointFills.filter((f) => alpha(f.style) > 0.2).length).toBeGreaterThan(high.pointFills.filter((f) => alpha(f.style) > 0.2).length)
+  })
+
+  it('星核随档位增大并沿拇指位置移动；reducedMotion 冻结为单一静态帧', () => {
+    const low = paint(1)
+    const high = paint(2)
+    const lowRadius = low.radialFills[0]?.arcs[0]?.[2] ?? 0
+    const highRadius = high.radialFills[0]?.arcs[0]?.[2] ?? 0
+    expect(highRadius).toBeGreaterThan(lowRadius)
+    const lowX = low.radialFills[0]?.arcs[0]?.[0] ?? 0
+    const highX = high.radialFills[0]?.arcs[0]?.[0] ?? 0
+    expect(highX).toBeGreaterThan(lowX)
+    // Breathing core: radius animates with time only when motion is allowed.
+    const a = paint(1, false, 0, false)
+    const b = paint(1, false, 500, false)
+    expect(a.radialFills[0]?.arcs[0]?.[2]).not.toBe(b.radialFills[0]?.arcs[0]?.[2])
+    // Reduced motion: identical frames at different timestamps.
+    expect(paint(2, true, 0, true).rec.fills).toEqual(paint(2, true, 9876, true).rec.fills)
+    expect(paint(2, true, 0, true).rec.gradients.map((g) => g.stops)).toEqual(paint(2, true, 9876, true).rec.gradients.map((g) => g.stops))
+    // Mixing in a dragging gesture differs from the resting frame at another time.
+    expect(paint(1, false, 0, false).rec.fills).not.toEqual(paint(1, false, 500, false).rec.fills)
+  })
+
+  it('单档仍绘制星尘（水平居中于轨道）', () => {
+    const single = paint(0, false, 0, true, 1)
+    expect(single.pointFills.length).toBe(10)
+    // A single stop sits at the left rail pad (fraction 0), so the core rides it there.
+    expect(single.radialFills[0]?.arcs[0]?.[0]).toBe(10)
+    expect(single.sparkleFills).toHaveLength(2)
+  })
+})
+
+describe('effort-slider/effects: 挂载循环', () => {
+  it('stardust 多起一条 rAF；none 与未注册特效不建 canvas 也不调度 rAF；卸载取消', () => {
+    let rafCalls = 0
+    let cancelled = 0
+    let nextId = 1
+    const fakeCanvas = () => {
+      const { ctx } = makeContext()
+      return {
+        width: 0, height: 0,
+        getContext: () => ctx,
+        getBoundingClientRect: () => ({ width: 168, height: 62, left: 0, top: 0 }),
+      }
+    }
+    class RO { observe(): void {} disconnect(): void {} }
+    class MO { observe(): void {} disconnect(): void {} }
+    ;(globalThis as { window?: unknown }).window = {
+      devicePixelRatio: 1,
+      matchMedia: () => ({ matches: false }),
+      requestAnimationFrame: () => { rafCalls += 1; return nextId++ },
+      cancelAnimationFrame: () => { cancelled += 1 },
+    }
+    ;(globalThis as { ResizeObserver?: unknown }).ResizeObserver = RO
+    ;(globalThis as { MutationObserver?: unknown }).MutationObserver = MO
+    const mount = (effect: Parameters<typeof EffortSlider>[0]['effect']) => {
+      let tree: ReturnType<typeof create> | undefined
+      act(() => {
+        const make = create as unknown as (el: unknown, options: unknown) => ReturnType<typeof create>
+        tree = make(createElement(EffortSlider, {
+          stops: STOPS, value: 'low', thumb: { kind: 'block' }, theme: 'radiation', effect, disabled: false, onCommit: () => {}, t,
+        }), { createNodeMock: (element: { type: string }) => (element.type === 'canvas' ? fakeCanvas() : null) })
+      })
+      return tree
+    }
+    const before = rafCalls
+    const none = mount('none')
+    expect(rafCalls - before).toBe(1) // theme loop only
+    act(() => { none?.unmount() })
+    expect(cancelled).toBeGreaterThanOrEqual(1)
+
+    const beforeStar = rafCalls
+    const star = mount('stardust')
+    expect(rafCalls - beforeStar).toBe(2) // theme loop + effect loop
+    act(() => { star?.unmount() })
+
+    const beforeUnknown = rafCalls
+    const unknown = mount('nova')
+    expect(rafCalls - beforeUnknown).toBe(1)
+    act(() => { unknown?.unmount() })
+  })
+})

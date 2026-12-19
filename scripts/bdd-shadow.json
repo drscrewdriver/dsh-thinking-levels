@@ -12,9 +12,9 @@
     ".cjs"
   ],
   "expect": {
-    "files": 55,
-    "mirrors": 55,
-    "anchors": 232
+    "files": 56,
+    "mirrors": 56,
+    "anchors": 238
   },
   "mirrors": [
     {
@@ -44,6 +44,10 @@
     {
       "src": "src/client/effort-slider/appearance.ts",
       "mirror": "bdd/src/client/effort-slider/appearance.feature"
+    },
+    {
+      "src": "src/client/effort-slider/effects.ts",
+      "mirror": "bdd/src/client/effort-slider/effects.feature"
     },
     {
       "src": "src/client/effort-slider/geometry.ts",

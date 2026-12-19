@@ -30,8 +30,9 @@ import { ensureRunnerStyle, RUNNERS } from './runners/index.ts'
 import type { RunnerSprite } from './runners/index.ts'
 import { ensureThemeStyle, resolveTheme } from './themes/index.ts'
 import type { ThemeDrawState } from './themes/index.ts'
+import { EFFECT_CANVAS_STYLE, resolveEffect } from './effects.ts'
 import type { ThumbSpec } from './thumbs.ts'
-import type { SliderThemeId } from '../../slider-appearance.ts'
+import type { SliderEffectId, SliderThemeId } from '../../slider-appearance.ts'
 
 /** One ordered stop of the track (already run through `orderEffortsForSlider`). */
 export interface EffortStop {
@@ -48,6 +49,8 @@ export interface EffortSliderProps {
   thumb: ThumbSpec
   /** Track theme id (default: the procedural radiation canvas). */
   theme?: SliderThemeId
+  /** Opt-in overlay effect id (default: none — no canvas, no rAF). */
+  effect?: SliderEffectId
   /** Frozen while a route write is in flight. */
   disabled: boolean
   /** Commit the picked stop id (once per gesture / keypress). */
@@ -119,24 +122,28 @@ const labelActiveStyle: CSSProperties = {
  * The effort slider for one model line. Renders `null` for an empty stop list —
  * a thrown render would abdicate the whole model-seat entry.
  */
-export function EffortSlider({ stops, value, thumb, theme: themeId = 'radiation', disabled, onCommit, t }: EffortSliderProps): JSX.Element | null {
+export function EffortSlider({ stops, value, thumb, theme: themeId = 'radiation', effect: effectId = 'none', disabled, onCommit, t }: EffortSliderProps): JSX.Element | null {
   const [dragPos, setDragPos] = useState<number | null>(null)
   // Mirror for the pointer handlers: React state can lag one native event, which
   // would make a fast down→move→up gesture drop frames (or the release no-op).
   const dragRef = useRef<number | null>(null)
   const [keyIndex, setKeyIndex] = useState<number | null>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
+  const effectCanvasRef = useRef<HTMLCanvasElement>(null)
   // Live FX state for the canvas loop, immune to stale handler closures.
   const fxRef = useRef<ThemeDrawState>({
     fraction: 0, index: 0, count: 0, top: false, dragging: false, reducedMotion: false,
   })
   // Set by the canvas effect; one static frame per render under reduced motion.
   const redrawRef = useRef<(() => void) | null>(null)
+  const effectRedrawRef = useRef<(() => void) | null>(null)
   const theme = resolveTheme(themeId)
+  const effectSpec = resolveEffect(effectId)
   const Track = theme.Track
 
   useEffect(() => {
     redrawRef.current?.()
+    effectRedrawRef.current?.()
   })
 
   /**
@@ -193,6 +200,60 @@ export function EffortSlider({ stops, value, thumb, theme: themeId = 'radiation'
       redrawRef.current = null
     }
   }, [theme])
+
+  /**
+   * Overlay FX loop: only mounts when the resolved effect has a painter
+   * (`none` and unknown ids never render a canvas, so no rAF is scheduled).
+   * Mirrors the theme loop: dpr-aware resize, theme-following redraws, one
+   * rAF per tick — or static single frames under reduced motion.
+   */
+  useEffect(() => {
+    const canvas = effectCanvasRef.current
+    const drawFrame = effectSpec.draw
+    if (canvas === null || drawFrame === undefined) return
+    const context = canvas.getContext('2d')
+    if (context === null) return
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
+    let width = 1
+    let height = 1
+    let frame = 0
+    const resize = (): void => {
+      const bounds = canvas.getBoundingClientRect()
+      const ratio = Math.min(window.devicePixelRatio || 1, 2)
+      width = Math.max(1, bounds.width)
+      height = Math.max(1, bounds.height)
+      canvas.width = Math.max(1, Math.round(width * ratio))
+      canvas.height = Math.max(1, Math.round(height * ratio))
+      context.setTransform(ratio, 0, 0, ratio, 0, 0)
+    }
+    const draw = (time = performance.now()): void => {
+      drawFrame(context, width, height, time, { ...fxRef.current, reducedMotion: reducedMotion.matches })
+    }
+    const loop = (time: number): void => {
+      draw(time)
+      frame = window.requestAnimationFrame(loop)
+    }
+    const redraw = (): void => {
+      if (reducedMotion.matches) draw()
+    }
+    const resizeObserver = new ResizeObserver(() => {
+      resize()
+      draw()
+    })
+    const themeObserver = new MutationObserver(() => draw())
+    resizeObserver.observe(canvas)
+    themeObserver.observe(document.body, { attributes: true, attributeFilter: ['data-ds-dark-theme'] })
+    effectRedrawRef.current = redraw
+    resize()
+    draw()
+    if (!reducedMotion.matches && effectSpec.animate) frame = window.requestAnimationFrame(loop)
+    return () => {
+      window.cancelAnimationFrame(frame)
+      resizeObserver.disconnect()
+      themeObserver.disconnect()
+      effectRedrawRef.current = null
+    }
+  }, [effectSpec])
 
   if (stops.length === 0) return null
   ensureThemeStyle(theme)
@@ -284,6 +345,7 @@ export function EffortSlider({ stops, value, thumb, theme: themeId = 'radiation'
       role="slider"
       className={ZONE_CLASS}
       data-theme={theme.id}
+      data-effect={effectSpec.id}
       data-thumb={thumb.kind === 'runner' ? thumb.id : 'block'}
       tabIndex={disabled ? -1 : 0}
       aria-label={t('input.effort.title')}
@@ -310,6 +372,13 @@ export function EffortSlider({ stops, value, thumb, theme: themeId = 'radiation'
         pad={pad}
         canvasRef={canvasRef}
       />
+      {effectSpec.draw !== undefined && effectSpec.id !== 'none' && (
+        <canvas
+          ref={effectCanvasRef}
+          data-effect-layer={effectSpec.id}
+          style={EFFECT_CANVAS_STYLE}
+        />
+      )}
       {runner !== undefined && thumb.kind === 'runner'
         ? (
           <div
