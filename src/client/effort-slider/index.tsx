@@ -29,8 +29,8 @@ import {
 import { ensureRunnerStyle, RUNNERS } from './runners/index.ts'
 import type { RunnerSprite } from './runners/index.ts'
 import { ensureThemeStyle, resolveTheme } from './themes/index.ts'
-import type { ThemeDrawState } from './themes/index.ts'
-import { EFFECT_CANVAS_STYLE, resolveEffect } from './effects.ts'
+import { EFFECT_CANVAS_STYLE, NOVA_DURATION_MS, resolveEffect } from './effects.ts'
+import type { EffectDrawState } from './effects.ts'
 import type { ThumbSpec } from './thumbs.ts'
 import type { SliderEffectId, SliderThemeId } from '../../slider-appearance.ts'
 
@@ -131,8 +131,13 @@ export function EffortSlider({ stops, value, thumb, theme: themeId = 'radiation'
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const effectCanvasRef = useRef<HTMLCanvasElement>(null)
   // Live FX state for the canvas loop, immune to stale handler closures.
-  const fxRef = useRef<ThemeDrawState>({
-    fraction: 0, index: 0, count: 0, top: false, dragging: false, reducedMotion: false,
+  const fxRef = useRef<EffectDrawState>({
+    fraction: 0, index: 0, count: 0, top: false, dragging: false, reducedMotion: false, novaBurstAt: null,
+  })
+  // One-shot nova trigger: armed only after the slider has been seen below the
+  // top stop, so mounting a menu that already sits on the top stop stays inert.
+  const novaRef = useRef<{ armed: boolean; lastTop: boolean | null; burstAt: number | null }>({
+    armed: false, lastTop: null, burstAt: null,
   })
   // Set by the canvas effect; one static frame per render under reduced motion.
   const redrawRef = useRef<(() => void) | null>(null)
@@ -270,13 +275,28 @@ export function EffortSlider({ stops, value, thumb, theme: themeId = 'radiation'
   const shownFraction = dragPos ?? fractionOf(keyIndex ?? committedIndex)
   const shownIndex = indexOf(shownFraction)
   const dragging = dragPos !== null
+  const top = shownIndex === count - 1
+  const prefersReduced = typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+    && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  const nova = novaRef.current
+  if (top && nova.armed && nova.lastTop === false) {
+    nova.armed = false
+    if (!prefersReduced) nova.burstAt = performance.now()
+  }
+  if (!top) {
+    nova.armed = true
+    nova.burstAt = null
+  }
+  nova.lastTop = top
+  const novaBurst = nova.burstAt !== null && !prefersReduced && performance.now() - nova.burstAt < NOVA_DURATION_MS
   fxRef.current = {
     fraction: shownFraction,
     index: shownIndex,
     count,
-    top: shownIndex === count - 1,
+    top,
     dragging,
     reducedMotion: fxRef.current.reducedMotion,
+    novaBurstAt: nova.burstAt,
   }
 
   /** Pointer → 0..1 fraction within the padded rail of the zone's box. */
@@ -346,6 +366,8 @@ export function EffortSlider({ stops, value, thumb, theme: themeId = 'radiation'
       className={ZONE_CLASS}
       data-theme={theme.id}
       data-effect={effectSpec.id}
+      data-nova-armed={nova.armed ? '1' : '0'}
+      data-nova-burst={novaBurst ? '1' : '0'}
       data-thumb={thumb.kind === 'runner' ? thumb.id : 'block'}
       tabIndex={disabled ? -1 : 0}
       aria-label={t('input.effort.title')}

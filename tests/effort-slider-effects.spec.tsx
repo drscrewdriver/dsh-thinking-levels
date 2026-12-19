@@ -1,15 +1,16 @@
 /**
- * RS-7 appearance axis: the opt-in overlay effect layer — registry, host
- * wiring (`effect` prop, `data-effect`, `[data-effect-layer]`, rAF counts) and
+ * RS-7/RS-8 appearance axis: the opt-in overlay effect layer — registry, host
+ * wiring (`effect` prop, `data-effect`, `[data-effect-layer]`, rAF counts),
  * the stardust painter (ribbon, drifting points, four-point stars, breathing
- * core, stop tint, reduced motion).
+ * core, stop tint, reduced motion) and the one-shot nova burst (shockwave,
+ * migrating stars, light blades, non-top→top trigger, armed guard).
  */
 import { afterEach, describe, expect, it } from 'vitest'
 import { createElement } from 'react'
 import { act, create } from 'react-test-renderer'
 import { EffortSlider } from '../src/client/effort-slider/index.tsx'
 import {
-  drawStardust, EFFECTS, EFFECT_CANVAS_STYLE, NONE_EFFECT, resolveEffect, stardustTint,
+  drawNova, drawStardust, EFFECTS, EFFECT_CANVAS_STYLE, NONE_EFFECT, NOVA_DURATION_MS, resolveEffect, stardustTint,
 } from '../src/client/effort-slider/effects.ts'
 import type { EffectDrawState } from '../src/client/effort-slider/effects.ts'
 
@@ -53,16 +54,21 @@ function renderSlider(effect?: Parameters<typeof EffortSlider>[0]['effect'], the
 }
 
 describe('effort-slider/effects: 注册表与宿主接线', () => {
-  it('none 与 stardust 注册正确，未知/未落地的特效回退为无特效', () => {
+  it('none、stardust 与 nova 注册正确，未知/未落地的特效回退为无特效', () => {
     expect(EFFECTS.none).toBe(NONE_EFFECT)
     expect(NONE_EFFECT).toMatchObject({ id: 'none', animate: false })
     expect(NONE_EFFECT.draw).toBeUndefined()
     expect(EFFECTS.stardust.id).toBe('stardust')
     expect(EFFECTS.stardust.animate).toBe(true)
     expect(EFFECTS.stardust.draw).toBe(drawStardust)
+    expect(EFFECTS.nova.id).toBe('nova')
+    expect(EFFECTS.nova.animate).toBe(true)
+    expect(EFFECTS.nova.draw).toBe(drawNova)
+    expect(NOVA_DURATION_MS).toBe(900)
     expect(resolveEffect('none')).toBe(NONE_EFFECT)
     expect(resolveEffect('stardust')).toBe(EFFECTS.stardust)
-    expect(resolveEffect('nova')).toBe(NONE_EFFECT)
+    expect(resolveEffect('nova')).toBe(EFFECTS.nova)
+    expect(resolveEffect('aurora')).toBe(NONE_EFFECT)
     expect(resolveEffect('bogus')).toBe(NONE_EFFECT)
     expect(EFFECT_CANVAS_STYLE).toMatchObject({ position: 'absolute', pointerEvents: 'none', mixBlendMode: 'screen' })
   })
@@ -83,6 +89,16 @@ describe('effort-slider/effects: 注册表与宿主接线', () => {
     expect(layers[0]?.props['data-effect-layer']).toBe('stardust')
     expect(layers[0]?.props.style).toEqual(EFFECT_CANVAS_STYLE)
     act(() => { star.tree?.unmount() })
+
+    const nova = renderSlider('nova', 'harness')
+    expect(nova.json.props['data-effect']).toBe('nova')
+    expect(nova.json.props['data-top']).toBe('0')
+    expect(nova.json.props['data-nova-armed']).toBe('1')
+    expect(nova.json.props['data-nova-burst']).toBe('0')
+    const novaLayer = findAll(nova.json, (n) => n.props['data-effect-layer'] !== undefined)
+    expect(novaLayer).toHaveLength(1)
+    expect(novaLayer[0]?.props['data-effect-layer']).toBe('nova')
+    act(() => { nova.tree?.unmount() })
 
     const unknown = renderSlider('aurora', 'mosaic')
     expect(unknown.json.props['data-effect']).toBe('none')
@@ -113,12 +129,13 @@ afterEach(() => {
 
 interface Recorder {
   fills: { style: string; arcs: number[][]; lines: number[] }[]
+  strokes: { style: string; width: number; arcs: number[][]; lines: number[] }[]
   gradients: { label: string; stops: string[] }[]
   cleared: number[][]
 }
 
 function makeContext(): { ctx: CanvasRenderingContext2D; rec: Recorder } {
-  const rec: Recorder = { fills: [], gradients: [], cleared: [] }
+  const rec: Recorder = { fills: [], strokes: [], gradients: [], cleared: [] }
   let pendingArcs: number[][] = []
   let pendingLines: number[] = []
   const ctx = {
@@ -137,7 +154,9 @@ function makeContext(): { ctx: CanvasRenderingContext2D; rec: Recorder } {
         : `[${(ctx.fillStyle as unknown as { label: string }).label}]`
       rec.fills.push({ style, arcs: pendingArcs.slice(), lines: pendingLines.slice() })
     },
-    stroke: () => {},
+    stroke: () => {
+      rec.strokes.push({ style: String(ctx.strokeStyle), width: Number(ctx.lineWidth), arcs: pendingArcs.slice(), lines: pendingLines.slice() })
+    },
     rect: () => {},
     clip: () => {},
     ellipse: () => {},
@@ -271,7 +290,7 @@ describe('effort-slider/effects: stardust 绘制', () => {
 })
 
 describe('effort-slider/effects: 挂载循环', () => {
-  it('stardust 多起一条 rAF；none 与未注册特效不建 canvas 也不调度 rAF；卸载取消', () => {
+  it('stardust/nova 多起一条 rAF；none 与未注册特效不建 canvas 也不调度 rAF；卸载取消', () => {
     let rafCalls = 0
     let cancelled = 0
     let nextId = 1
@@ -314,9 +333,231 @@ describe('effort-slider/effects: 挂载循环', () => {
     expect(rafCalls - beforeStar).toBe(2) // theme loop + effect loop
     act(() => { star?.unmount() })
 
+    const beforeNova = rafCalls
+    const nova = mount('nova')
+    expect(rafCalls - beforeNova).toBe(2)
+    act(() => { nova?.unmount() })
+
     const beforeUnknown = rafCalls
-    const unknown = mount('nova')
+    const unknown = mount('aurora')
     expect(rafCalls - beforeUnknown).toBe(1)
     act(() => { unknown?.unmount() })
   })
 })
+
+function paintNova(opts: {
+  time: number
+  burstAt: number | null
+  reducedMotion?: boolean
+  index?: number
+  count?: number
+  top?: boolean
+  width?: number
+  height?: number
+}) {
+  const { ctx, rec } = makeContext()
+  const count = opts.count ?? 3
+  const index = opts.index ?? count - 1
+  const state: EffectDrawState = {
+    fraction: count <= 1 ? 0 : index / (count - 1),
+    index,
+    count,
+    top: opts.top ?? index === count - 1,
+    dragging: false,
+    reducedMotion: opts.reducedMotion ?? false,
+    novaBurstAt: opts.burstAt,
+  }
+  drawNova(ctx, opts.width ?? 168, opts.height ?? 62, opts.time, state)
+  const radialFills = rec.fills.filter((item) => item.style === '[radial]')
+  const stars = rec.fills.filter((item) => item.arcs.some((a) => a[2] === 1 || a[2] === 1.6))
+  const radialGradients = rec.gradients.filter((g) => g.label === 'radial')
+  const ringStrokes = rec.strokes.filter((s) => s.arcs.length > 0)
+  const bladeStrokes = rec.strokes.filter((s) => s.lines.length >= 4)
+  return { rec, radialFills, stars, radialGradients, ringStrokes, bladeStrokes }
+}
+
+describe('effort-slider/effects: nova 一次性星爆', () => {
+  it('未触发（novaBurstAt=null）与 reducedMotion 不绘制任何像素', () => {
+    const idle = paintNova({ time: 1000, burstAt: null })
+    expect(idle.rec.cleared).toEqual([[0, 0, 168, 62]])
+    expect(idle.rec.fills).toHaveLength(0)
+    expect(idle.rec.strokes).toHaveLength(0)
+    expect(idle.rec.gradients).toHaveLength(0)
+    const reduced = paintNova({ time: 1100, burstAt: 1000, reducedMotion: true })
+    expect(reduced.rec.cleared).toEqual([[0, 0, 168, 62]])
+    expect(reduced.rec.fills).toHaveLength(0)
+    expect(reduced.rec.strokes).toHaveLength(0)
+    expect(reduced.rec.gradients).toHaveLength(0)
+  })
+
+  it('只在 0..NOVA_DURATION_MS 窗口内播放；窗口前/后均不绘制', () => {
+    expect(paintNova({ time: 900, burstAt: 1000 }).rec.fills).toHaveLength(0)
+    expect(paintNova({ time: 1000 + NOVA_DURATION_MS + 1, burstAt: 1000 }).rec.fills).toHaveLength(0)
+    expect(paintNova({ time: 1000 + NOVA_DURATION_MS + 1, burstAt: 1000 }).rec.strokes).toHaveLength(0)
+    const active = paintNova({ time: 1100, burstAt: 1000 })
+    expect(active.rec.fills.length).toBeGreaterThan(0)
+    expect(active.rec.strokes.length).toBeGreaterThan(0)
+  })
+
+  it('冲击波 + 星迁 + 光刃：暖金径向闪光、双环扩张、16 颗星向核心汇聚、三道光刃', () => {
+    const early = paintNova({ time: 1050, burstAt: 1000 })
+    const late = paintNova({ time: 1550, burstAt: 1000 })
+    for (const frame of [early, late]) {
+      expect(frame.radialGradients).toHaveLength(1)
+      expect(frame.radialGradients[0]?.stops[0]).toMatch(/^rgba\(255, 255, 255, /)
+      expect(frame.radialGradients[0]?.stops[1]).toMatch(/^rgba\(255, 208, 132, /)
+      expect(frame.radialGradients[0]?.stops[2]).toBe('rgba(255, 208, 132, 0)')
+      expect(frame.radialFills).toHaveLength(1)
+      expect(frame.stars).toHaveLength(16)
+      for (const star of frame.stars) {
+        expect(star.arcs).toHaveLength(1)
+        expect(star.style).toMatch(/^rgba\(255, 244, 214, /)
+      }
+      expect(frame.ringStrokes).toHaveLength(2)
+      for (const ring of frame.ringStrokes) {
+        expect(ring.style).toMatch(/^rgba\(255, 208, 132, /)
+        expect(ring.width).toBeGreaterThan(0)
+      }
+      expect(frame.bladeStrokes).toHaveLength(3)
+      for (const blade of frame.bladeStrokes) {
+        expect(blade.style).toMatch(/^rgba\(255, 244, 214, /)
+        expect(blade.width).toBeGreaterThan(0)
+      }
+      expect(frame.rec.strokes).toHaveLength(5)
+    }
+    // Shockwave rings and the core flash expand as the burst progresses.
+    expect(late.radialFills[0]!.arcs[0]![2]).toBeGreaterThan(early.radialFills[0]!.arcs[0]![2])
+    expect(late.ringStrokes[0]!.arcs[0]![2]).toBeGreaterThan(early.ringStrokes[0]!.arcs[0]![2])
+    // Light blades grow and fade (thinner strokes) over time.
+    const bladeLength = (stroke: { lines: number[] }): number => {
+      const [x0, y0, x1, y1] = stroke.lines as [number, number, number, number]
+      return Math.hypot(x1 - x0, y1 - y0)
+    }
+    expect(bladeLength(late.bladeStrokes[0]!)).toBeGreaterThan(bladeLength(early.bladeStrokes[0]!))
+    expect(late.bladeStrokes[0]!.width).toBeLessThan(early.bladeStrokes[0]!.width)
+    expect(late.ringStrokes[0]!.width).toBeLessThan(early.ringStrokes[0]!.width)
+    // Stars migrate from across the zone toward the top-stop core.
+    const meanDistance = (frame: ReturnType<typeof paintNova>): number => {
+      const originX = 168 - 10
+      const originY = 62 * 0.62
+      return frame.stars.reduce((sum, star) => {
+        const [x, y] = star.arcs[0]!
+        return sum + Math.hypot(x! - originX, y! - originY)
+      }, 0) / frame.stars.length
+    }
+    expect(meanDistance(late)).toBeLessThan(meanDistance(early))
+    // The burst is anchored at the top-stop core near the right rail pad.
+    expect(early.radialFills[0]!.arcs[0]![0]).toBeCloseTo(158, 5)
+    expect(early.radialFills[0]!.arcs[0]![1]).toBeCloseTo(62 * 0.62, 5)
+  })
+})
+
+type Tree = ReturnType<typeof create>
+interface NovaNode { props: Record<string, unknown> }
+
+function installBrowser(reducedMotion: boolean) {
+  let rafCalls = 0
+  let cancelled = 0
+  let nextId = 1
+  const fakeCanvas = () => {
+    const { ctx } = makeContext()
+    return {
+      width: 0, height: 0,
+      getContext: () => ctx,
+      getBoundingClientRect: () => ({ width: 168, height: 62, left: 0, top: 0 }),
+    }
+  }
+  class RO { observe(): void {} disconnect(): void {} }
+  class MO { observe(): void {} disconnect(): void {} }
+  ;(globalThis as { window?: unknown }).window = {
+    devicePixelRatio: 1,
+    matchMedia: () => ({ matches: reducedMotion }),
+    requestAnimationFrame: () => { rafCalls += 1; return nextId++ },
+    cancelAnimationFrame: () => { cancelled += 1 },
+  }
+  ;(globalThis as { ResizeObserver?: unknown }).ResizeObserver = RO
+  ;(globalThis as { MutationObserver?: unknown }).MutationObserver = MO
+  const make = create as unknown as (el: unknown, options: unknown) => Tree
+  const options = { createNodeMock: (element: { type: string }) => (element.type === 'canvas' ? fakeCanvas() : null) }
+  const element = (value: string) => createElement(EffortSlider, {
+    stops: STOPS, value, thumb: { kind: 'block' }, theme: 'radiation', effect: 'nova', disabled: false, onCommit: () => {}, t,
+  })
+  const mount = (value: string): Tree => {
+    let tree: Tree | undefined
+    act(() => { tree = make(element(value), options) })
+    return tree as Tree
+  }
+  const update = (tree: Tree, value: string): void => {
+    act(() => { (tree as unknown as { update(el: unknown): void }).update(element(value)) })
+  }
+  return { mount, update, counts: () => ({ rafCalls, cancelled }) }
+}
+
+describe('effort-slider/effects: nova 触发守卫（非顶→顶）', () => {
+  it('非顶→顶触发一次；已在顶打开不触发；离开顶重新 arm 且清旧星爆；再次到顶重新触发', () => {
+    const browser = installBrowser(false)
+    const tree = browser.mount('low')
+    let json = tree.toJSON() as unknown as NovaNode
+    expect(json.props['data-effect']).toBe('nova')
+    expect(json.props['data-top']).toBe('0')
+    expect(json.props['data-nova-armed']).toBe('1')
+    expect(json.props['data-nova-burst']).toBe('0')
+
+    browser.update(tree, 'high')
+    json = tree.toJSON() as unknown as NovaNode
+    expect(json.props['data-top']).toBe('1')
+    expect(json.props['data-nova-armed']).toBe('0')
+    expect(json.props['data-nova-burst']).toBe('1')
+
+    // Staying on the top stop never re-triggers (armed remains consumed).
+    browser.update(tree, 'high')
+    json = tree.toJSON() as unknown as NovaNode
+    expect(json.props['data-top']).toBe('1')
+    expect(json.props['data-nova-armed']).toBe('0')
+    expect(json.props['data-nova-burst']).toBe('1')
+
+    // Leaving the top stop re-arms and clears the finished/stale burst.
+    browser.update(tree, 'low')
+    json = tree.toJSON() as unknown as NovaNode
+    expect(json.props['data-top']).toBe('0')
+    expect(json.props['data-nova-armed']).toBe('1')
+    expect(json.props['data-nova-burst']).toBe('0')
+
+    // Returning to the top fires a fresh burst.
+    browser.update(tree, 'high')
+    json = tree.toJSON() as unknown as NovaNode
+    expect(json.props['data-top']).toBe('1')
+    expect(json.props['data-nova-armed']).toBe('0')
+    expect(json.props['data-nova-burst']).toBe('1')
+    act(() => { tree.unmount() })
+
+    // Re-opening the menu while already on the top stop stays inert.
+    const reopened = browser.mount('high')
+    json = reopened.toJSON() as unknown as NovaNode
+    expect(json.props['data-top']).toBe('1')
+    expect(json.props['data-nova-armed']).toBe('0')
+    expect(json.props['data-nova-burst']).toBe('0')
+    browser.update(reopened, 'high')
+    json = reopened.toJSON() as unknown as NovaNode
+    expect(json.props['data-nova-burst']).toBe('0')
+    act(() => { reopened.unmount() })
+    expect(browser.counts().cancelled).toBeGreaterThanOrEqual(2)
+  })
+
+  it('reducedMotion 下非顶→顶不播星爆，且不调度任何 rAF', () => {
+    const browser = installBrowser(true)
+    const tree = browser.mount('low')
+    let json = tree.toJSON() as unknown as NovaNode
+    expect(json.props['data-top']).toBe('0')
+    expect(json.props['data-nova-armed']).toBe('1')
+    expect(json.props['data-nova-burst']).toBe('0')
+    browser.update(tree, 'high')
+    json = tree.toJSON() as unknown as NovaNode
+    expect(json.props['data-top']).toBe('1')
+    expect(json.props['data-nova-armed']).toBe('0')
+    expect(json.props['data-nova-burst']).toBe('0')
+    expect(browser.counts().rafCalls).toBe(0)
+    act(() => { tree.unmount() })
+  })
+})
+

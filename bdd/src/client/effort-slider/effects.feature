@@ -1,11 +1,11 @@
 # @bdd-source: src/client/effort-slider/effects.ts
 # @bdd-anchor: EffectDrawState
+# @bdd-anchor: NOVA_DURATION_MS
 # @bdd-anchor: EffectSpec
 # @bdd-anchor: stardustTint
 # @bdd-anchor: drawStardust
-# @bdd-anchor: EFFECTS
-# @bdd-anchor: NONE_EFFECT
-# @bdd-hash: e8f1d3e57e63
+# @bdd-anchor: drawNova
+# @bdd-hash: 287ebd97e7f4
 
 Feature: client/effort-slider/effects
   作为本仓维护者
@@ -14,7 +14,7 @@ Feature: client/effort-slider/effects
 
   Scenario: 【现状】client/effort-slider/effects 的导出面与锚点一致
     Given 源码文件 "src/client/effort-slider/effects.ts" 存在于当前工作树
-    And 其导出面包含 `EffectDrawState`、`EffectSpec`、`stardustTint`、`drawStardust`、`EFFECTS`、`NONE_EFFECT`
+    And 其导出面包含 `EffectDrawState`、`NOVA_DURATION_MS`、`EffectSpec`、`stardustTint`、`drawStardust`、`drawNova`
     When 运行本仓门禁测试（含 bdd-anchors 核对）
     Then 镜像 bdd/src/client/effort-slider/effects.feature 的锚点与源码导出一一对应
 

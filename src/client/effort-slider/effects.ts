@@ -11,8 +11,14 @@
 import type { SliderEffectId } from '../../slider-appearance.ts'
 import type { ThemeDrawState } from './themes/types.ts'
 
-/** Live slider state handed to an effect painter (same shape as themes). */
-export type EffectDrawState = ThemeDrawState
+/** Live slider state handed to an effect painter (theme shape + burst timing). */
+export interface EffectDrawState extends ThemeDrawState {
+  /** performance.now() timestamp of the active nova burst, or null when idle. */
+  novaBurstAt?: number | null
+}
+
+/** How long the one-shot nova burst plays (ms). */
+export const NOVA_DURATION_MS = 900
 
 /** One registered overlay effect. */
 export interface EffectSpec {
@@ -167,10 +173,96 @@ export function drawStardust(
   context.fill()
 }
 
-/** Registered FX layers. Later ladder steps fill `nova` and `aurora`. */
-export const EFFECTS: Partial<Record<SliderEffectId, EffectSpec>> & { none: EffectSpec; stardust: EffectSpec } = {
+/**
+ * One-shot `nova` burst painted at the strongest stop: expanding shockwave
+ * rings, a bright core flash, stars migrating into the core and three light
+ * blades fanning out. Nothing is drawn until the host arms a burst on a
+ * non-top → top transition (`novaBurstAt`); reduced motion never plays it.
+ */
+export function drawNova(
+  context: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  time: number,
+  state: EffectDrawState,
+): void {
+  context.clearRect(0, 0, width, height)
+  if (!(width > 0) || !(height > 0)) return
+  if (state.reducedMotion) return
+  const startedAt = state.novaBurstAt
+  if (startedAt === null || startedAt === undefined) return
+  const age = time - startedAt
+  if (age < 0 || age > NOVA_DURATION_MS) return
+  const p = clamp01(age / NOVA_DURATION_MS)
+  const eased = 1 - (1 - p) * (1 - p)
+  const fade = 1 - p
+  const gold = TINT_TOP
+  const warm: Rgb = [255, 244, 214]
+  const originX = Math.min(width - 10, 10 + state.fraction * Math.max(0, width - 20))
+  const originY = height * 0.62
+
+  // 1. Bright core flash.
+  const flashRadius = 4 + 15 * eased
+  const flash = context.createRadialGradient(originX, originY, 0, originX, originY, flashRadius)
+  flash.addColorStop(0, `rgba(255, 255, 255, ${0.9 * fade})`)
+  flash.addColorStop(0.4, rgba(gold, 0.75 * fade))
+  flash.addColorStop(1, rgba(gold, 0))
+  context.beginPath()
+  context.arc(originX, originY, flashRadius, 0, Math.PI * 2)
+  context.fillStyle = flash
+  context.fill()
+
+  // 2. Shockwave rings expanding out of the core.
+  const maxRing = Math.max(20, width * 0.34)
+  const rings = [
+    { r: 4 + (maxRing - 4) * eased, alpha: 0.85 * fade, width: Math.max(0.5, 2.6 * fade) },
+    { r: 2 + (maxRing * 0.68 - 2) * clamp01((p - 0.1) / 0.9), alpha: 0.5 * fade, width: Math.max(0.4, 1.4 * fade) },
+  ]
+  for (const ring of rings) {
+    context.beginPath()
+    context.arc(originX, originY, ring.r, 0, Math.PI * 2)
+    context.lineWidth = ring.width
+    context.strokeStyle = rgba(gold, ring.alpha)
+    context.stroke()
+  }
+
+  // 3. Stars migrating from across the zone into the core.
+  const stars = 16
+  for (let i = 0; i < stars; i += 1) {
+    const sx = width * noise(i, 21)
+    const sy = height * (0.12 + 0.78 * noise(i, 22))
+    const swirl = (1 - p) * 4 * Math.sin(i * 1.7 + p * 6)
+    const x = sx + (originX - sx) * eased + swirl
+    const y = sy + (originY - sy) * eased + Math.cos(i * 1.3 + p * 5) * (1 - p) * 2
+    const alpha = Math.min(0.95, 0.25 + 0.7 * fade)
+    context.beginPath()
+    context.arc(x, y, i % 3 === 0 ? 1.6 : 1, 0, Math.PI * 2)
+    context.fillStyle = rgba(warm, alpha)
+    context.fill()
+  }
+
+  // 4. Light blades fanning out of the burst.
+  const blades = [Math.PI * 0.82, Math.PI * 0.95, Math.PI * 1.08]
+  context.lineCap = 'round'
+  for (let i = 0; i < blades.length; i += 1) {
+    const angle = blades[i] ?? Math.PI
+    const length = Math.max(8, width * 0.42) * (0.35 + 0.65 * eased) * (1 - i * 0.14)
+    const tipX = originX + Math.cos(angle) * length
+    const tipY = originY + Math.sin(angle) * length
+    context.beginPath()
+    context.moveTo(originX, originY)
+    context.lineTo(tipX, tipY)
+    context.lineWidth = Math.max(0.6, (2.4 - i * 0.45) * fade)
+    context.strokeStyle = rgba(warm, 0.85 * fade)
+    context.stroke()
+  }
+}
+
+/** Registered FX layers. A later ladder step fills `aurora`. */
+export const EFFECTS: Partial<Record<SliderEffectId, EffectSpec>> & { none: EffectSpec; stardust: EffectSpec; nova: EffectSpec } = {
   none: { id: 'none', animate: false },
   stardust: { id: 'stardust', animate: true, draw: drawStardust },
+  nova: { id: 'nova', animate: true, draw: drawNova },
 }
 
 /** The inert default layer: no painter, no canvas, no rAF. */
