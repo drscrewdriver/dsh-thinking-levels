@@ -7,7 +7,11 @@
  *  - `sliderThumb`  : the thumb — `auto` matches the model family, `block` forces the
  *                     plain square fallback, the 10 runner ids pin a specific runner.
  *
- * Any combination of the three is legal (4 × 4 × 12 = 192). The module has no
+ * A second, opt-in palette facet adds seven fields whose defaults leave the look
+ * untouched: three level colors (`''` = follow the theme), the passed-tick style,
+ * the model-button ring switch, the particle shape and its custom glyph.
+ *
+ * Any combination of the three axes is legal (4 × 4 × 12 = 192). The module has no
  * runtime dependencies so both the host (config schema) and the browser
  * bundle can import it.
  */
@@ -23,17 +27,47 @@ export const RUNNER_IDS = [
 ] as const
 /** Every accepted `sliderThumb` value: auto + block fallback + 10 runners. */
 export const SLIDER_THUMBS = ['auto', 'block', ...RUNNER_IDS] as const
+/** Passed-tick styles: highlight white (default), same color as the rest, hidden. */
+export const SLIDER_TICKS = ['lit', 'same', 'hidden'] as const
+/** Particle silhouettes for effects and theme particles. */
+export const SLIDER_PARTICLE_SHAPES = ['circle', 'diamond', 'star4', 'custom'] as const
 
 export type SliderThemeId = (typeof SLIDER_THEMES)[number]
 export type SliderEffectId = (typeof SLIDER_EFFECTS)[number]
 export type RunnerId = (typeof RUNNER_IDS)[number]
 export type SliderThumbId = (typeof SLIDER_THUMBS)[number]
+export type SliderTicksId = (typeof SLIDER_TICKS)[number]
+export type SliderParticleShapeId = (typeof SLIDER_PARTICLE_SHAPES)[number]
 
-/** The three-axis appearance setting. */
+/** The three-axis appearance setting plus the palette/ticks facet. */
 export interface SliderAppearance {
   sliderTheme: SliderThemeId
   sliderEffect: SliderEffectId
   sliderThumb: SliderThumbId
+  sliderColorStart: string
+  sliderColorMid: string
+  sliderColorMax: string
+  sliderTicks: SliderTicksId
+  sliderModelRing: boolean
+  sliderParticleShape: SliderParticleShapeId
+  sliderParticleSymbol: string
+}
+
+/** The seven palette-facet fields (all opt-in defaults). */
+export type SliderPaletteFields = Pick<SliderAppearance,
+  | 'sliderColorStart' | 'sliderColorMid' | 'sliderColorMax'
+  | 'sliderTicks' | 'sliderModelRing' | 'sliderParticleShape' | 'sliderParticleSymbol'
+>
+
+/** Defaults for the palette facet: follow theme, lit ticks, ring off, circle, ✦. */
+export const DEFAULT_PALETTE: SliderPaletteFields = {
+  sliderColorStart: '',
+  sliderColorMid: '',
+  sliderColorMax: '',
+  sliderTicks: 'lit',
+  sliderModelRing: false,
+  sliderParticleShape: 'circle',
+  sliderParticleSymbol: '✦',
 }
 
 /** Defaults: current DeepSeek look (radiation track, no extra FX, auto thumb). */
@@ -41,7 +75,20 @@ export const DEFAULT_APPEARANCE: SliderAppearance = {
   sliderTheme: 'radiation',
   sliderEffect: 'none',
   sliderThumb: 'auto',
+  ...DEFAULT_PALETTE,
 }
+
+/** One resolved three-stop palette (lowercase `#rrggbb`). */
+export interface SliderPalette {
+  start: string
+  mid: string
+  max: string
+}
+
+/** A theme's built-in representative colors used when a custom stop is empty. */
+export type ThemePalette = SliderPalette
+
+const HEX_COLOR = /^#[0-9a-fA-F]{6}$/
 
 const includes = <T extends string>(list: readonly T[], value: unknown): value is T =>
   typeof value === 'string' && (list as readonly string[]).includes(value)
@@ -58,11 +105,34 @@ export function isSliderThumbId(value: unknown): value is SliderThumbId {
   return includes(SLIDER_THUMBS, value)
 }
 
+export function isSliderTicksId(value: unknown): value is SliderTicksId {
+  return includes(SLIDER_TICKS, value)
+}
+
+export function isSliderParticleShapeId(value: unknown): value is SliderParticleShapeId {
+  return includes(SLIDER_PARTICLE_SHAPES, value)
+}
+
+/** Normalize one color field: only `#rrggbb` is accepted, stored lowercase; else ''. */
+export function normalizeSliderColor(value: unknown): string {
+  return typeof value === 'string' && HEX_COLOR.test(value) ? value.toLowerCase() : ''
+}
+
+/** First non-whitespace code point of the symbol; empty/non-string → '✦'. */
+export function normalizeParticleSymbol(value: unknown): string {
+  if (typeof value !== 'string') return DEFAULT_PALETTE.sliderParticleSymbol
+  for (const glyph of Array.from(value)) {
+    if (glyph.trim() !== '') return glyph
+  }
+  return DEFAULT_PALETTE.sliderParticleSymbol
+}
+
 /**
  * Coerce an arbitrary snapshot/config value into a complete appearance.
- * Each axis is validated independently: an in-register value passes through
- * unchanged, anything else (missing field, old snapshot, unknown string,
- * non-object) falls back to that axis's default.
+ * Each field is validated independently: an in-register value passes through
+ * (colors lowercased, symbol reduced to its first glyph), anything else
+ * (missing field, old snapshot, unknown string, invalid type) falls back to
+ * that field's default.
  */
 export function normalizeAppearance(value: unknown): SliderAppearance {
   const record = typeof value === 'object' && value !== null
@@ -72,5 +142,68 @@ export function normalizeAppearance(value: unknown): SliderAppearance {
     sliderTheme: isSliderThemeId(record.sliderTheme) ? record.sliderTheme : DEFAULT_APPEARANCE.sliderTheme,
     sliderEffect: isSliderEffectId(record.sliderEffect) ? record.sliderEffect : DEFAULT_APPEARANCE.sliderEffect,
     sliderThumb: isSliderThumbId(record.sliderThumb) ? record.sliderThumb : DEFAULT_APPEARANCE.sliderThumb,
+    sliderColorStart: normalizeSliderColor(record.sliderColorStart),
+    sliderColorMid: normalizeSliderColor(record.sliderColorMid),
+    sliderColorMax: normalizeSliderColor(record.sliderColorMax),
+    sliderTicks: isSliderTicksId(record.sliderTicks) ? record.sliderTicks : DEFAULT_APPEARANCE.sliderTicks,
+    sliderModelRing: typeof record.sliderModelRing === 'boolean' ? record.sliderModelRing : DEFAULT_APPEARANCE.sliderModelRing,
+    sliderParticleShape: isSliderParticleShapeId(record.sliderParticleShape)
+      ? record.sliderParticleShape
+      : DEFAULT_APPEARANCE.sliderParticleShape,
+    sliderParticleSymbol: normalizeParticleSymbol(record.sliderParticleSymbol),
   }
+}
+
+/**
+ * Resolve a custom three-stop palette against the active theme's built-in
+ * palette. Returns `null` when all three custom stops are empty so the theme
+ * keeps its original hard-coded drawing path (the default look is unchanged).
+ * Otherwise each empty stop borrows the theme's representative color.
+ */
+export function resolveSliderPalette(
+  themePalette: ThemePalette,
+  appearance: Pick<SliderAppearance, 'sliderColorStart' | 'sliderColorMid' | 'sliderColorMax'>,
+): SliderPalette | null {
+  const start = normalizeSliderColor(appearance.sliderColorStart)
+  const mid = normalizeSliderColor(appearance.sliderColorMid)
+  const max = normalizeSliderColor(appearance.sliderColorMax)
+  if (start === '' && mid === '' && max === '') return null
+  return {
+    start: start !== '' ? start : normalizeSliderColor(themePalette.start),
+    mid: mid !== '' ? mid : normalizeSliderColor(themePalette.mid),
+    max: max !== '' ? max : normalizeSliderColor(themePalette.max),
+  }
+}
+
+type Rgb = readonly [number, number, number]
+
+function rgbOf(hex: string): Rgb {
+  const value = normalizeSliderColor(hex)
+  if (value === '') return [0, 0, 0]
+  return [
+    Number.parseInt(value.slice(1, 3), 16),
+    Number.parseInt(value.slice(3, 5), 16),
+    Number.parseInt(value.slice(5, 7), 16),
+  ]
+}
+
+function hexOf(rgb: Rgb): string {
+  const channel = (n: number): string => Math.min(255, Math.max(0, Math.round(n))).toString(16).padStart(2, '0')
+  return `#${channel(rgb[0])}${channel(rgb[1])}${channel(rgb[2])}`
+}
+
+/**
+ * Color of a resolved palette at position `fraction` (clamped to 0..1):
+ * 0 → start, 0.5 → mid, 1 → max, linearly interpolated in RGB between stops.
+ */
+export function paletteColorAt(palette: SliderPalette, fraction: number): string {
+  const f = Number.isFinite(fraction) ? Math.min(1, Math.max(0, fraction)) : 0
+  const [from, to, t]: [Rgb, Rgb, number] = f <= 0.5
+    ? [rgbOf(palette.start), rgbOf(palette.mid), f / 0.5]
+    : [rgbOf(palette.mid), rgbOf(palette.max), (f - 0.5) / 0.5]
+  return hexOf([
+    from[0] + (to[0] - from[0]) * t,
+    from[1] + (to[1] - from[1]) * t,
+    from[2] + (to[2] - from[2]) * t,
+  ])
 }

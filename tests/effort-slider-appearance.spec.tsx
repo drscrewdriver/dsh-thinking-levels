@@ -193,10 +193,10 @@ describe('effort-slider/appearance: sliderAppearanceOf', () => {
     expect(sliderAppearanceOf(undefined)).toEqual(DEFAULT_APPEARANCE)
     expect(sliderAppearanceOf(null)).toEqual(DEFAULT_APPEARANCE)
     expect(sliderAppearanceOf({ sliderTheme: 'neon', sliderEffect: 'stardust', sliderThumb: 'block' })).toEqual({
-      sliderTheme: 'neon', sliderEffect: 'stardust', sliderThumb: 'block',
+      ...DEFAULT_APPEARANCE, sliderTheme: 'neon', sliderEffect: 'stardust', sliderThumb: 'block',
     })
     expect(sliderAppearanceOf({ sliderTheme: 'bogus', sliderThumb: 'openai' })).toEqual({
-      sliderTheme: 'radiation', sliderEffect: 'none', sliderThumb: 'openai',
+      ...DEFAULT_APPEARANCE, sliderTheme: 'radiation', sliderEffect: 'none', sliderThumb: 'openai',
     })
   })
 })

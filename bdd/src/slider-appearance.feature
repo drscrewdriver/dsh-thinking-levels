@@ -3,9 +3,9 @@
 # @bdd-anchor: SLIDER_EFFECTS
 # @bdd-anchor: RUNNER_IDS
 # @bdd-anchor: SLIDER_THUMBS
-# @bdd-anchor: SliderThemeId
-# @bdd-anchor: SliderEffectId
-# @bdd-hash: f88f4ddc3f4e
+# @bdd-anchor: SLIDER_TICKS
+# @bdd-anchor: SLIDER_PARTICLE_SHAPES
+# @bdd-hash: 680a6d7616bd
 
 Feature: slider-appearance
   作为本仓维护者
@@ -14,7 +14,7 @@ Feature: slider-appearance
 
   Scenario: 【现状】slider-appearance 的导出面与锚点一致
     Given 源码文件 "src/slider-appearance.ts" 存在于当前工作树
-    And 其导出面包含 `SLIDER_THEMES`、`SLIDER_EFFECTS`、`RUNNER_IDS`、`SLIDER_THUMBS`、`SliderThemeId`、`SliderEffectId`
+    And 其导出面包含 `SLIDER_THEMES`、`SLIDER_EFFECTS`、`RUNNER_IDS`、`SLIDER_THUMBS`、`SLIDER_TICKS`、`SLIDER_PARTICLE_SHAPES`
     When 运行本仓门禁测试（含 bdd-anchors 核对）
     Then 镜像 bdd/src/slider-appearance.feature 的锚点与源码导出一一对应
 
