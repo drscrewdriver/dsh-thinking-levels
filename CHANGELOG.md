@@ -1,5 +1,13 @@
 # Changelog
 
+## 4.17.2 (2026-12-19)
+
+**滑条外观三维组合（主题 × 特效 × 滑块）· RS-1 纯搬家稳定版**
+
+- 本版把 `src/client/effort-slider.tsx` 拆分为 `src/client/effort-slider/` 目录（`index.tsx` 宿主 + `geometry.ts` + `themes/types.ts` + `themes/radiation.tsx` 默认主题 + `themes/index.ts` 注册表），默认外观（8 帧鲸鱼娘 + 辐射轨道 + 浅/深色轨道样式）与 4.17.1 一致，模型可见行为零变化；根节点新增 `data-theme` 供后续主题轴使用。
+- BDD 影子镜像 34 → 38（新增 effort-slider 目录五镜像，删除旧单文件镜像）；`tests/gap-client-a.spec.tsx` 补轨道几何、主题注册表与轨道 DOM 断言。
+- 验证：typecheck 0、lint 0、vitest 34 文件 553 例全过、bdd:check 38/38、test:shadow 38/38、build 0（`lib/client.js` 538,344 B）、check:version ok。
+- 正式版按新的 `next` 通道发布：`next`=4.17.2，`latest` 保持 4.17.1，`dsh-*` 线标签不随之移动，GitHub Release 不设 Latest 徽标。
 ## 4.17.2-rc.0 (2026-12-19)
 
 **滑条外观三维组合（主题 × 特效 × 滑块）· RS-1 纯搬家**
