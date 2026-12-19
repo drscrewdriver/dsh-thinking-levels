@@ -11,7 +11,7 @@ import { SliderAppearanceCard } from '../src/client/appearance-card.tsx'
 import type { SliderAppearanceField } from '../src/client/appearance-card.tsx'
 import { SliderPreview, PREVIEW_STOPS } from '../src/client/preview.tsx'
 import { EffortSlider } from '../src/client/effort-slider/index.tsx'
-import { DEFAULT_APPEARANCE, SLIDER_THEMES } from '../src/slider-appearance.ts'
+import { DEFAULT_APPEARANCE, SLIDER_EFFECTS, SLIDER_THEMES, SLIDER_THUMBS } from '../src/slider-appearance.ts'
 
 const t = (key: string): string => key
 const headChildren: { tag: string; id: string; textContent: string }[] = []
@@ -107,7 +107,7 @@ describe('SliderAppearanceCard: 主题卡 + 恢复默认 + 只读', () => {
     const card = findAll(json, (n) => n.props['data-appearance-card'] === 'slider')
     expect(card).toHaveLength(1)
     expect(findAll(json, (n) => n.props['data-preview'] === 'slider')).toHaveLength(1)
-    const radios = findAll(json, (n) => n.props.role === 'radio')
+    const radios = findAll(json, (n) => n.props.role === 'radio' && n.props['data-theme-card'] !== undefined)
     expect(radios.map((r) => r.props['data-theme-card'])).toEqual([...SLIDER_THEMES])
     for (const radio of radios) {
       expect(radio.type).toBe('button')
@@ -115,7 +115,7 @@ describe('SliderAppearanceCard: 主题卡 + 恢复默认 + 只读', () => {
       expect(radio.props['disabled']).toBe(false)
       expect(radio.children?.[0]).toBe(`appearance.theme.${String(radio.props['data-theme-card'])}`)
     }
-    expect(findAll(json, (n) => n.props['role'] === 'radiogroup')).toHaveLength(1)
+    expect(findAll(json, (n) => n.props['role'] === 'radiogroup')).toHaveLength(3)
     act(() => { tree.unmount() })
   })
 
@@ -129,7 +129,7 @@ describe('SliderAppearanceCard: 主题卡 + 恢复默认 + 只读', () => {
     act(() => { tree.unmount() })
 
     const selected = renderCard({ sliderTheme: 'neon' })
-    const radios = findAll(selected.json, (n) => n.props.role === 'radio')
+    const radios = findAll(selected.json, (n) => n.props.role === 'radio' && n.props['data-theme-card'] !== undefined)
     expect(radios.map((r) => r.props['aria-checked'])).toEqual(SLIDER_THEMES.map((id) => id === 'neon'))
     expect(findAll(selected.json, (n) => n.props.role === 'slider')[0]?.props['data-theme']).toBe('neon')
     act(() => { selected.tree.unmount() })
@@ -191,6 +191,100 @@ describe('SliderAppearanceCard: 主题卡 + 恢复默认 + 只读', () => {
     expect(findAll(after, (n) => n.props['data-preview'] === 'slider')[0]?.props['data-preview-replay']).toBe(0)
     act(() => { tree.unmount() })
   })
+
+  it('渲染 4 个特效 chip 与 12 个滑块选项（auto/block/10 runner），选中态与预览一致', () => {
+    const { tree, json } = renderCard({ sliderTheme: 'neon', sliderEffect: 'stardust', sliderThumb: 'claude' })
+    const effects = findAll(json, (n) => n.props.role === 'radio' && n.props['data-effect'] !== undefined)
+    expect(effects.map((r) => r.props['data-effect'])).toEqual([...SLIDER_EFFECTS])
+    expect(effects.map((r) => r.props['aria-checked'])).toEqual(SLIDER_EFFECTS.map((id) => id === 'stardust'))
+    for (const r of effects) expect(r.children?.[0]).toBe(`appearance.effect.${String(r.props['data-effect'])}`)
+    const thumbs = findAll(json, (n) => n.props.role === 'radio' && n.props['data-thumb'] !== undefined)
+    expect(thumbs.map((r) => r.props['data-thumb'])).toEqual([...SLIDER_THUMBS])
+    expect(thumbs.map((r) => r.props['aria-checked'])).toEqual(SLIDER_THUMBS.map((id) => id === 'claude'))
+    for (const r of thumbs) expect(r.children?.[0]).toBe(`appearance.thumb.${String(r.props['data-thumb'])}`)
+    const slider = findAll(json, (n) => n.props.role === 'slider')[0]
+    expect(slider?.props['data-effect']).toBe('stardust')
+    expect(slider?.props['data-thumb']).toBe('claude')
+    act(() => { tree.unmount() })
+  })
+
+  it('点特效/滑块选项逐一调用 write(sliderEffect|sliderThumb, v)', () => {
+    const { tree, writes, json } = renderCard({})
+    for (const effect of SLIDER_EFFECTS) {
+      const b = findAll(json, (n) => n.props['data-effect'] === effect && n.props.role === 'radio')[0]
+      act(() => { (b?.props['onClick'] as () => void)() })
+    }
+    for (const thumb of SLIDER_THUMBS) {
+      const b = findAll(json, (n) => n.props['data-thumb'] === thumb && n.props.role === 'radio')[0]
+      act(() => { (b?.props['onClick'] as () => void)() })
+    }
+    expect(writes).toEqual([
+      ...SLIDER_EFFECTS.map((value) => ({ field: 'sliderEffect', value })),
+      ...SLIDER_THUMBS.map((value) => ({ field: 'sliderThumb', value })),
+    ])
+    act(() => { tree.unmount() })
+  })
+
+  it('当前值回显：aria-checked 与预览 data-effect/data-thumb 跟随', () => {
+    const { tree, json } = renderCard({ sliderEffect: 'aurora', sliderThumb: 'block' })
+    const selectedEffect = findAll(json, (n) => n.props.role === 'radio' && n.props['data-effect'] !== undefined && n.props['aria-checked'] === true)
+    expect(selectedEffect.map((r) => r.props['data-effect'])).toEqual(['aurora'])
+    const selectedThumb = findAll(json, (n) => n.props.role === 'radio' && n.props['data-thumb'] !== undefined && n.props['aria-checked'] === true)
+    expect(selectedThumb.map((r) => r.props['data-thumb'])).toEqual(['block'])
+    const slider = findAll(json, (n) => n.props.role === 'slider')[0]
+    expect(slider?.props['data-effect']).toBe('aurora')
+    expect(slider?.props['data-thumb']).toBe('block')
+    act(() => { tree.unmount() })
+  })
+
+  it('readonly 时特效/滑块选项禁用且不写值', () => {
+    const { tree, writes, json } = renderCard({ sliderEffect: 'stardust', sliderThumb: 'openai' }, { readonly: true })
+    const options = findAll(json, (n) => n.props.role === 'radio' && (n.props['data-effect'] !== undefined || n.props['data-thumb'] !== undefined))
+    expect(options).toHaveLength(SLIDER_EFFECTS.length + SLIDER_THUMBS.length)
+    expect(options.every((b) => b.props['disabled'] === true)).toBe(true)
+    for (const b of options) act(() => { (b.props['onClick'] as () => void)() })
+    expect(writes).toEqual([])
+    act(() => { tree.unmount() })
+  })
+})
+
+describe('ThinkingLevelsCard 接线：特效与滑块选择器', () => {
+  function renderSettings(value: Record<string, unknown>) {
+    const writes: Write[] = []
+    const tlSnap = { status: 'ready', value, revision: 1, writable: true, base: {}, user: {}, mode: 'host' }
+    const tlScope = {
+      getSnapshot: () => tlSnap,
+      subscribe: () => () => {},
+      set: (field: string, v: unknown) => { writes.push({ field, value: v }); return Promise.resolve(true) },
+      unset: () => Promise.resolve(true),
+    }
+    const piSnap = { status: 'ready', value: { mode: 'host', providers: {} }, revision: 1, writable: true, base: {}, user: {}, mode: 'host' }
+    const piAiScope = {
+      getSnapshot: () => piSnap,
+      subscribe: () => () => {},
+      set: () => Promise.resolve(true),
+      unset: () => Promise.resolve(true),
+    }
+    let tree = freshTree()
+    act(() => { tree = makeTree(createElement(ThinkingLevelsCard as never, { t, scope: tlScope, piAiScope } as never)) })
+    return { tree, writes, json: tree.toJSON() }
+  }
+
+  it('设置卡点特效/滑块经 writeTl 写入 scope 并可乐观更新', async () => {
+    const { tree, writes, json } = renderSettings({ takeoverUi: true, sliderEffect: 'none', sliderThumb: 'auto' })
+    const stardust = findAll(json, (n) => n.props['data-effect'] === 'stardust' && n.props.role === 'radio')[0]
+    act(() => { (stardust?.props['onClick'] as () => void)() })
+    expect(writes).toContainEqual({ field: 'sliderEffect', value: 'stardust' })
+    const updated = tree.toJSON() as Node
+    expect(findAll(updated, (n) => n.props.role === 'slider')[0]?.props['data-effect']).toBe('stardust')
+    const block = findAll(updated, (n) => n.props['data-thumb'] === 'block' && n.props.role === 'radio')[0]
+    act(() => { (block?.props['onClick'] as () => void)() })
+    expect(writes).toContainEqual({ field: 'sliderThumb', value: 'block' })
+    const updated2 = tree.toJSON() as Node
+    expect(findAll(updated2, (n) => n.props.role === 'slider')[0]?.props['data-thumb']).toBe('block')
+    await act(async () => { await Promise.resolve(); await Promise.resolve() })
+    act(() => { tree.unmount() })
+  })
 })
 
 describe('ThinkingLevelsCard 接线：滑条外观组', () => {
@@ -222,7 +316,7 @@ describe('ThinkingLevelsCard 接线：滑条外观组', () => {
     const group = findAll(json, (n) => n.props['data-appearance-card'] === 'slider')
     expect(group).toHaveLength(1)
     expect(findAll(json, (n) => n.props['data-preview'] === 'slider')).toHaveLength(1)
-    expect(findAll(json, (n) => n.props.role === 'radio').map((n) => n.props['data-theme-card'])).toEqual([...SLIDER_THEMES])
+    expect(findAll(json, (n) => n.props.role === 'radio' && n.props['data-theme-card'] !== undefined).map((n) => n.props['data-theme-card'])).toEqual([...SLIDER_THEMES])
     const neon = findAll(json, (n) => n.props['data-theme-card'] === 'neon')[0]
     // Synchronous act flushes only the optimistic overlay (before the scope promise settles).
     act(() => { (neon?.props['onClick'] as () => void)() })

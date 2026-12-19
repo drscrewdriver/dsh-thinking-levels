@@ -2,7 +2,7 @@
 # @bdd-anchor: SliderAppearanceField
 # @bdd-anchor: SliderAppearanceCardProps
 # @bdd-anchor: SliderAppearanceCard
-# @bdd-hash: 86e39152dd19
+# @bdd-hash: 8d6cd40375ae
 
 Feature: client/appearance-card
   作为本仓维护者
