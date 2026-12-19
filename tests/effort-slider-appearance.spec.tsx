@@ -14,6 +14,7 @@ import { DEFAULT_APPEARANCE, RUNNER_IDS, SLIDER_THUMBS, type RunnerId } from '..
 import { THEMES, resolveTheme } from '../src/client/effort-slider/themes/index.ts'
 import { drawMosaic, MOSAIC_THEME, MOSAIC_THEME_ID } from '../src/client/effort-slider/themes/mosaic.tsx'
 import { drawNeon, NEON_CSS, NEON_THEME, NEON_THEME_ID } from '../src/client/effort-slider/themes/neon.tsx'
+import { drawHarness, HARNESS_CSS, HARNESS_THEME, HARNESS_THEME_ID } from '../src/client/effort-slider/themes/harness.tsx'
 import type { ThemeDrawState } from '../src/client/effort-slider/themes/types.ts'
 import { SLIDER_THEMES } from '../src/slider-appearance.ts'
 
@@ -202,7 +203,7 @@ describe('effort-slider/appearance: sliderAppearanceOf', () => {
 
 describe('effort-slider/themes: 主题轴注册与渲染', () => {
   it('注册表按 id 暴露主题、每个已注册主题都在外观模型的合法主题表内', () => {
-    expect(Object.keys(THEMES)).toEqual(['radiation', 'mosaic', 'neon'])
+    expect(Object.keys(THEMES)).toEqual(['radiation', 'mosaic', 'neon', 'harness'])
     expect(MOSAIC_THEME_ID).toBe('mosaic')
     expect(THEMES.mosaic).toBe(MOSAIC_THEME)
     expect(THEMES.mosaic.id).toBe('mosaic')
@@ -331,5 +332,101 @@ describe('effort-slider/themes: 主题轴注册与渲染', () => {
     expect(top.meanAlpha).toBeGreaterThanOrEqual(high.meanAlpha)
     expect(paint(2, false, 0).rects).toEqual(paint(2, false, 9876).rects)
     expect(paint(2, false, 0, false).rects).not.toEqual(paint(2, false, 9876, false).rects)
+  })
+})
+
+describe('effort-slider/themes: harness 节点光链主题', () => {
+  it('harness 渲染深海蓝轨道 + 每个 stop 一个节点，节点数=stops 数、点亮的节点随档位增加', () => {
+    expect(HARNESS_THEME_ID).toBe('harness')
+    expect(THEMES.harness).toBe(HARNESS_THEME)
+    expect(HARNESS_THEME.id).toBe('harness')
+    expect(HARNESS_THEME.animate).toBe(true)
+    expect(typeof HARNESS_THEME.draw).toBe('function')
+    expect(HARNESS_CSS).toContain('[data-theme="harness"]')
+    expect(HARNESS_CSS).toContain('background: #061a33;')
+    expect(HARNESS_CSS).not.toContain('background-color')
+    expect(HARNESS_CSS).toContain('dsh-tl-harness-node')
+    const { tree, json } = renderSlider({ kind: 'runner', id: 'deepseek' }, 'harness')
+    expect(json.props['data-theme']).toBe('harness')
+    expect(json.props.role).toBe('slider')
+    expect(json.props['aria-valuenow']).toBe(1)
+    expect(json.props['data-top']).toBe('0')
+    const dump = JSON.stringify(json)
+    expect(dump).toContain('dsh-tl-harness-canvas')
+    expect(dump).not.toContain('dsh-tl-flare')
+    expect(dump).not.toContain('dsh-tl-fill')
+    const nodes = findAll(json, (n) => n.props.className === 'dsh-tl-harness-node')
+    expect(nodes).toHaveLength(STOPS.length)
+    expect(nodes.map((n) => n.props['data-node-index'])).toEqual([0, 1, 2])
+    // value 'low' is stop index 1: nodes 0 and 1 lit, node 2 still dark.
+    expect(nodes.map((n) => n.props['data-lit'])).toEqual(['1', '1', '0'])
+    // Nodes align with the stop ticks: first/last at the padded rail ends, middle centred.
+    expect((nodes[0]?.props.style as Record<string, string>).left).toBe('calc(10px + 0 * (100% - 20px))')
+    expect((nodes[1]?.props.style as Record<string, string>).left).toBe('calc(10px + 0.5 * (100% - 20px))')
+    expect((nodes[2]?.props.style as Record<string, string>).left).toBe('calc(10px + 1 * (100% - 20px))')
+    expect(resolveTheme('harness')).toBe(HARNESS_THEME)
+    const sheet = headChildren.find((el) => el.id === 'dsh-thinking-levels-effort-slider-harness')
+    expect(sheet?.textContent).toContain('[data-theme="harness"]')
+    expect(headChildren.filter((el) => el.id === 'dsh-thinking-levels-effort-slider-harness')).toHaveLength(1)
+    act(() => { tree?.unmount() })
+  })
+
+  it('drawHarness：已过链路发光并带行进光包；节点光晕数=已越过节点数；只有满档才画甩浪波峰', () => {
+    function paint(index: number, top = false, time = 0, reducedMotion = true, count = 5) {
+      const fills: { style: string; arcs: number[][] }[] = []
+      const strokes: { style: string; width: number }[] = []
+      const rects: string[] = []
+      let pendingArcs: number[][] = []
+      const gradient = (label: string) => { const g = { label, stops: [] as string[], addColorStop: (_o: number, c: string) => { g.stops.push(c) } }; return g }
+      const ctx = {
+        fillStyle: '' as unknown, strokeStyle: '' as unknown, lineWidth: 1, lineCap: '',
+        clearRect: () => {},
+        beginPath: () => { pendingArcs = [] },
+        closePath: () => {},
+        moveTo: () => {},
+        lineTo: () => {},
+        arc: (x: number, y: number, r: number) => { pendingArcs.push([x, y, r]) },
+        stroke() { strokes.push({ style: String(ctx.strokeStyle), width: Number(ctx.lineWidth) }) },
+        fill() { fills.push({ style: typeof ctx.fillStyle === 'string' ? ctx.fillStyle : `[${(ctx.fillStyle as unknown as { label: string }).label}]`, arcs: pendingArcs }) },
+        fillRect: () => { rects.push(String(ctx.fillStyle)) },
+        createLinearGradient: () => gradient('linear'),
+        createRadialGradient: () => gradient('radial'),
+      } as unknown as CanvasRenderingContext2D
+      const state: ThemeDrawState = { fraction: index / (count - 1), index, count, top, dragging: false, reducedMotion }
+      drawHarness(ctx, 168, 24, time, state)
+      const coreLinks = strokes.filter((s) => s.style === 'rgba(186, 236, 255, 0.92)')
+      const dimLinks = strokes.filter((s) => s.style === 'rgba(110, 160, 210, 0.4)')
+      const packets = fills.filter((f) => f.arcs.some((a) => a[2] === 2.2))
+      const haloes = fills.filter((f) => f.arcs.some((a) => a[2] === 10))
+      const waves = fills.filter((f) => f.style === '[linear]')
+      const spray = rects.filter((style) => style.startsWith('rgba(196, 236, 255'))
+      return { fills, strokes, rects, coreLinks, dimLinks, packets, haloes, waves, spray }
+    }
+    const low = paint(1)
+    const high = paint(4)
+    expect(low.coreLinks).toHaveLength(1)
+    expect(low.dimLinks).toHaveLength(3)
+    expect(high.coreLinks).toHaveLength(4)
+    expect(high.dimLinks).toHaveLength(0)
+    expect(low.packets.length).toBeGreaterThan(0)
+    expect(high.packets.length).toBeGreaterThan(low.packets.length)
+    expect(low.haloes).toHaveLength(2)
+    expect(high.haloes).toHaveLength(5)
+    expect(low.waves).toHaveLength(0)
+    expect(paint(4, false).waves).toHaveLength(0)
+    const top = paint(4, true)
+    expect(top.waves).toHaveLength(1)
+    expect(top.waves[0]?.style).toBe('[linear]')
+    expect(top.spray.length).toBeGreaterThan(0)
+    expect(top.coreLinks).toHaveLength(4)
+    // Reduced motion freezes packets and crest; live motion animates them.
+    expect(paint(3, true, 0, true, 5)).toEqual(paint(3, true, 9876, true, 5))
+    expect(paint(2, false, 0, true, 5)).toEqual(paint(2, false, 9876, true, 5))
+    expect(paint(2, false, 0, false, 5)).not.toEqual(paint(2, false, 9876, false, 5))
+    expect(paint(4, true, 0, false, 5)).not.toEqual(paint(4, true, 9876, false, 5))
+    // Single-stop slider still paints one halo and no links.
+    const single = paint(0, false, 0, true, 1)
+    expect(single.coreLinks).toHaveLength(0)
+    expect(single.haloes).toHaveLength(1)
   })
 })

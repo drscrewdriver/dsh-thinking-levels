@@ -5,7 +5,7 @@
 # @bdd-anchor: RadiationTrack
 # @bdd-anchor: drawRadiation
 # @bdd-anchor: MOSAIC_THEME
-# @bdd-hash: 42c1f2251f1b
+# @bdd-hash: 0a225e63fcd6
 
 Feature: client/effort-slider/themes/index
   作为本仓维护者

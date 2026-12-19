@@ -12,9 +12,9 @@
     ".cjs"
   ],
   "expect": {
-    "files": 54,
-    "mirrors": 54,
-    "anchors": 226
+    "files": 55,
+    "mirrors": 55,
+    "anchors": 232
   },
   "mirrors": [
     {
@@ -96,6 +96,10 @@
     {
       "src": "src/client/effort-slider/runners/qwen.ts",
       "mirror": "bdd/src/client/effort-slider/runners/qwen.feature"
+    },
+    {
+      "src": "src/client/effort-slider/themes/harness.tsx",
+      "mirror": "bdd/src/client/effort-slider/themes/harness.feature"
     },
     {
       "src": "src/client/effort-slider/themes/index.ts",
