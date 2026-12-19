@@ -110,6 +110,23 @@ Interaction follows the approved dsh-reasoning-effort visual baseline: the thumb
 
 DeepSeek lines (the official route, or any gateway model whose id/name says deepseek) run the **whale-girl runner** as the thumb: an 8-frame side-run strip, ping-pong looped (720 ms per direction at rest, 420 ms while dragging), frozen under `prefers-reduced-motion`. Every other model gets the plain knob.
 
+## Slider appearance (4.17.2–4.17.12)
+
+Three orthogonal appearance axes — any combination is legal (4 themes × 4 effects × 12 thumbs = 192), and the default combination keeps the DeepSeek look of 4.17.1: `radiation` + `none` + `auto`. All three live in config (`sliderTheme` / `sliderEffect` / `sliderThumb`, volatile — hot-applied) and are edited in the 「思考档位」 settings card on the plugin detail page, whose live preview applies a pick immediately with no page refresh.
+
+- **Track theme** (`sliderTheme`): `radiation` (the original, pixel-identical), `mosaic` (particle wall, lit cells + laser dots), `neon` (flat capsule with a full-stop soft erase), `harness` (node light chain with a full-stop wave). A theme only swaps the track drawing; stop count/order and commit semantics never change.
+- **Effect** (`sliderEffect`): `none` (no effect layer, no extra rAF), `stardust` (ambient stardust), `nova` (one burst on a non-top → top transition only; opening at the top stays inert), `aurora` (ambient stardust plus the one-shot top burst). Theme and effect share one rAF loop; `prefers-reduced-motion: reduce` draws a single static frame.
+- **Thumb** (`sliderThumb`): `auto` matches the model family (nine family runners — deepseek / openai / claude / gemini / grok / kimi / glm / qwen / minimax — with provider aliases honoured, e.g. `anthropic`→claude, `z.ai`→glm, `dashscope`→qwen, `minimax-cn`→minimax; unknown models fall back to the block thumb), `block` forces the plain geometric block for every model line (and is that fallback), or pin one of the ten runners explicitly (`deepseek-winter` is reachable only this way). DeepSeek's default runner is still the 8-frame whale-girl strip; the other runners are 16-frame strips, each inlined data URL ≤ 45 KB.
+- **Preview stage**: the group's live stage uses fixed sample stops `Off / Low / High / Max` (initial `High`); dragging only moves the local preview value and **never** writes host config; *Replay* remounts the slider to replay entrance effects; *Reset to defaults* writes the three axes back to `radiation / none / auto`.
+- **Settings card**: four theme cards, four effect chips (None / Stardust / Nova burst / Aurora) and twelve thumb options (Auto match / Block / ten explicit runners); everything is disabled under a read-only scope. `src/client/appearance-card.tsx` writes through `writeTl` (optimistic overlay + host persistence), and the slider and preview reflect the updated snapshot immediately.
+- **Development assets**: `python tools/effort-runners.py` regenerates `src/client/effort-slider/runners/*.ts` (PNG frames → inlined data URLs).
+
+![Slider appearance settings card: live preview stage with theme, effect and thumb pickers](assets/slider-appearance.png)
+
+![Default slider appearance](assets/slider-appearance-default.png)
+
+The whale-girl artwork is community fan art from [HanaAyane/dsh-reasoning-effort](https://github.com/HanaAyane/dsh-reasoning-effort) (MIT); the other runners are independently drawn in the same strip format.
+
 ## Model UI takeover (since 4.4.0)
 
 New setting `takeoverUi` (default **off**): the plugin no longer replaces the composer's model popup — search, grouping and loading stay with the shipped selector, and the `auto` mask still arrives through the server-side advertisement; official-model context editing lives on the settings card. Turning it on restores the ModelPanel takeover (per-line editors + popup search). Changes apply immediately — no reload needed.

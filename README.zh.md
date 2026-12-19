@@ -77,6 +77,23 @@
 
 DeepSeek 行（官方路由，或 id/名称含 deepseek 的网关模型）滑钮为**鲸鱼娘奔跑立绘**：8 帧侧面奔跑 strip，乒乓循环（静止 720ms/单向，拖动中 420ms/单向），`prefers-reduced-motion` 下冻结；其他模型为普通白色圆钮。
 
+## 滑条外观（4.17.2–4.17.12）
+
+滑块外观三条轴相互正交，任意组合都合法（4 主题 × 4 特效 × 12 滑块 = 192 种），默认组合保持 4.17.1 的 DeepSeek 观感：`radiation` 辐射轨道 + `none` 无特效 + `auto` 自动匹配。三条轴都存进配置（`sliderTheme` / `sliderEffect` / `sliderThumb`，volatile 热更新），在插件详情页「思考档位」设置卡的「滑条外观」组里实时预览、点选即生效，无需刷新页面。
+
+- **轨道主题**（`sliderTheme`）：`radiation` 辐射（原样迁移，像素级不变）、`mosaic` 粒子墙（点亮格 + 激光点阵）、`neon` 霓虹胶囊（平涂胶囊 + 满档软擦除）、`harness` 深海光链（节点光链 + 满档甩浪）。主题只换轨道绘制，不改 stops 数量/顺序/提交语义。
+- **特效**（`sliderEffect`）：`none` 无特效（不渲染特效层、不启动额外 rAF）、`stardust` 常驻星尘、`nova` 星爆（只在「非顶档 → 顶档」触发一次，已在顶档打开不触发）、`aurora` 极光（常驻星尘上叠一次满档星爆）。主题与特效共用一条 rAF；`prefers-reduced-motion: reduce` 下只画静态帧。
+- **滑块**（`sliderThumb`）：`auto` 自动匹配模型家族（9 个家族 runner：deepseek / openai / claude / gemini / grok / kimi / glm / qwen / minimax，provider 别名同样生效，如 `anthropic`→claude、`z.ai`→glm、`dashscope`→qwen、`minimax-cn`→minimax；未知模型回落方块滑块）、`block` 方块滑块（纯几何方块，对所有模型行生效，也是未知家族的回落）、或显式钉住 10 个 runner 之一（`deepseek-winter` 仅显式可选）。DeepSeek 默认 runner 仍是 8 帧鲸鱼娘；其余 runner 为 16 帧精灵条，每张内联 data URL ≤ 45 KB。
+- **预览舞台**：「滑条外观」组顶部是实时预览，固定示例档位 `Off / Low / High / Max`（初始 `High`）；在舞台上拖动只改本地预览值，**不写宿主配置**；「重播」重新挂载滑块以重播入场特效；「恢复默认」把三轴写回 `radiation / none / auto`。
+- **设置卡**：4 张主题卡 + 4 个特效 chip（无特效 / 星尘 / 星爆 / 极光）+ 12 个滑块选项（自动匹配 / 方块滑块 / 10 个显式 runner）；只读 scope 下全部禁用。`src/client/appearance-card.tsx` 经 `writeTl` 走乐观叠加 + 宿主持久化，快照更新后滑条与预览即时回显（无需刷新）。
+- **开发资产**：`python tools/effort-runners.py` 生成 `src/client/effort-slider/runners/*.ts`（每帧 PNG → 内联 data URL），生成脚本与产物同仓。
+
+![滑条外观设置卡：实时预览舞台 + 轨道主题 / 特效 / 滑块选择](assets/slider-appearance.png)
+
+![滑条外观默认组合](assets/slider-appearance-default.png)
+
+鲸鱼娘立绘为社区二创，来自 [HanaAyane/dsh-reasoning-effort](https://github.com/HanaAyane/dsh-reasoning-effort)（MIT）；其余 runner 为同样格式的独立绘制。
+
 ## 模型界面接管（4.4.0 起）
 
 新增设置项「模型界面接管」（`takeoverUi`，缺省关闭）：关闭时不替换官方模型弹窗——搜索、分组、加载都由宿主原生选择器负责，`auto` 档位照常经服务端广告出现；官方模型的上下文编辑在设置卡内完成。开启时恢复本插件的 ModelPanel 接管（逐行上下文/档位编辑 + 弹窗搜索）。切换即时生效，无需重载。
