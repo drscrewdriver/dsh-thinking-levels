@@ -5,7 +5,7 @@
 # @bdd-anchor: effortCompatConfigurable
 # @bdd-anchor: writeThinkingRow
 # @bdd-anchor: THINKING_COMPAT_FIELDS
-# @bdd-hash: cb683a4e5361
+# @bdd-hash: e225d06a7e06
 
 Feature: client/card
   作为本仓维护者

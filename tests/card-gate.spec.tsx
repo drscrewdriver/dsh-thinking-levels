@@ -20,10 +20,16 @@ import { ThinkingLevelsCard, staleThinkingCompatFields, stripThinkingCompat } fr
 // Node environment: the settings disclosure only touches these two `document`
 // members. Module scope so the card's first render (inside `create`) sees the
 // stub.
+// The settings card now renders the live slider preview, which injects the
+// active theme sheet into document.head (same stub shape as the other UI specs).
+const cardHeadChildren: { tag: string; id: string; textContent: string }[] = []
 ;(globalThis as { document?: unknown }).document = {
   addEventListener: () => {},
   removeEventListener: () => {},
   documentElement: { lang: 'en' },
+  getElementById: (id: string) => cardHeadChildren.find((el) => el.id === id) ?? null,
+  createElement: (tag: string) => ({ tag, id: '', textContent: '' }),
+  head: { appendChild: (el: { tag: string; id: string; textContent: string }) => { cardHeadChildren.push(el) } },
 }
 
 const identity = (key: string): string => key

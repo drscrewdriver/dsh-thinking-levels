@@ -12,9 +12,9 @@
     ".cjs"
   ],
   "expect": {
-    "files": 56,
-    "mirrors": 56,
-    "anchors": 238
+    "files": 58,
+    "mirrors": 58,
+    "anchors": 245
   },
   "mirrors": [
     {
@@ -24,6 +24,10 @@
     {
       "src": "src/billing-projection.ts",
       "mirror": "bdd/src/billing-projection.feature"
+    },
+    {
+      "src": "src/client/appearance-card.tsx",
+      "mirror": "bdd/src/client/appearance-card.feature"
     },
     {
       "src": "src/client/card.tsx",
@@ -164,6 +168,10 @@
     {
       "src": "src/client/model-panel.tsx",
       "mirror": "bdd/src/client/model-panel.feature"
+    },
+    {
+      "src": "src/client/preview.tsx",
+      "mirror": "bdd/src/client/preview.feature"
     },
     {
       "src": "src/client/projection-value.ts",
