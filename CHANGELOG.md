@@ -1,5 +1,15 @@
 # Changelog
 
+## 4.17.14 (2026-12-19)
+
+**滑条外观三维组合 · RS-13 调色模型 + 7 个宿主 volatile 字段 · 正式版（`next` 通道）**
+
+- 汇总 rc：`src/slider-appearance.ts` 的 `SliderAppearance` 由 3 字段扩为 10 字段（三段配色 `sliderColorStart/Mid/Max`、`sliderTicks`、`sliderModelRing`、`sliderParticleShape`、`sliderParticleSymbol`），新增 `SLIDER_TICKS`、`SLIDER_PARTICLE_SHAPES`、`DEFAULT_PALETTE`、`resolveSliderPalette`、`paletteColorAt` 及逐字段归一；`src/index.ts` 6 处联动追加 7 个宿主配置字段（Config 为 volatile，Legacy 为普通字段）。默认值 `''/''/''/lit/false/circle/'✦'` 不改变现有外观；渲染接线留 RS-14/RS-15。
+- 测试：`tests/slider-appearance.spec.ts` 14 例 + `tests/config.spec.ts` 22 例覆盖 10 字段默认/归一/非法回落、192 组合仍全合法、三段配色解析与插值、volatile 引用与 legacy 非 volatile；整套 vitest 40 文件 651 例全过、BDD 镜像 58。
+- farm 冒烟（0.3.0-rc.2 + 4.17.14-rc.0 tgz 1,444,618 B，shasum `e5f5ccc8907964a368dd644e8679165b09bdec33`）：cell 配置临时写入 `sliderColorStart: '#4A84FF'`、`sliderTicks: hidden`，重启后台日志无 schema/error，灰色滑条实测仍为 `data-theme=radiation`、`data-effect=none`、`data-thumb=deepseek`、aria Max 4/4、无 `[data-effect-layer]`、无 `data-palette/data-ticks`（未接线预期），console 空、allEvents 7；截图 `rs13-*.png`。冒烟后已 `farm stop`、配置还原、重装 4.17.1 基线。
+- 验证：typecheck 0、lint 0、vitest 40 文件 651 例全过、bdd:check 58/58、test:shadow 58、build 0、check:version ok（4.17.14）。
+- 按 `next` 通道发布：`next`=4.17.14，`latest` 保持 4.17.1，`dsh-*` 线标签不随之移动，GitHub Release 不设 Latest 徽标。
+
 ## 4.17.14-rc.0 (2026-12-19)
 
 **滑条外观三维组合 · RS-13 调色模型 + 7 个宿主 volatile 字段（rc 预发布，`rc` 通道）**
