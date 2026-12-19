@@ -4,8 +4,8 @@
 # @bdd-anchor: RADIATION_THEME_ID
 # @bdd-anchor: RadiationTrack
 # @bdd-anchor: drawRadiation
-# @bdd-anchor: THEMES
-# @bdd-hash: 03bf2fb0814d
+# @bdd-anchor: MOSAIC_THEME
+# @bdd-hash: c3e2914c8d96
 
 Feature: client/effort-slider/themes/index
   作为本仓维护者
@@ -14,7 +14,7 @@ Feature: client/effort-slider/themes/index
 
   Scenario: 【现状】client/effort-slider/themes/index 的导出面与锚点一致
     Given 源码文件 "src/client/effort-slider/themes/index.ts" 存在于当前工作树
-    And 其导出面包含 `RADIATION_THEME`、`RADIATION_CSS`、`RADIATION_THEME_ID`、`RadiationTrack`、`drawRadiation`、`THEMES`
+    And 其导出面包含 `RADIATION_THEME`、`RADIATION_CSS`、`RADIATION_THEME_ID`、`RadiationTrack`、`drawRadiation`、`MOSAIC_THEME`
     When 运行本仓门禁测试（含 bdd-anchors 核对）
     Then 镜像 bdd/src/client/effort-slider/themes/index.feature 的锚点与源码导出一一对应
 

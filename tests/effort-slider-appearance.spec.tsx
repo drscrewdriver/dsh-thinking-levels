@@ -11,6 +11,10 @@ import { resolveThumb } from '../src/client/effort-slider/thumbs.ts'
 import { sliderAppearanceOf } from '../src/client/effort-slider/appearance.ts'
 import { WHALE_RUN_STRIP, WHALE_RUN_STRIP_SRC } from '../src/client/whale-mascot.ts'
 import { DEFAULT_APPEARANCE, RUNNER_IDS, SLIDER_THUMBS, type RunnerId } from '../src/slider-appearance.ts'
+import { THEMES, resolveTheme } from '../src/client/effort-slider/themes/index.ts'
+import { drawMosaic, MOSAIC_THEME, MOSAIC_THEME_ID } from '../src/client/effort-slider/themes/mosaic.tsx'
+import type { ThemeDrawState } from '../src/client/effort-slider/themes/types.ts'
+import { SLIDER_THEMES } from '../src/slider-appearance.ts'
 
 const t = (key: string): string => key
 const STOPS = [{ id: 'auto', name: 'Auto' }, { id: 'low', name: 'Low' }, { id: 'high', name: 'High' }]
@@ -40,11 +44,11 @@ function findAll(root: unknown, pred: (n: JsonNode) => boolean): JsonNode[] {
   return out
 }
 
-function renderSlider(thumb: Parameters<typeof EffortSlider>[0]['thumb']) {
+function renderSlider(thumb: Parameters<typeof EffortSlider>[0]['thumb'], theme?: Parameters<typeof EffortSlider>[0]['theme']) {
   let tree: ReturnType<typeof create> | undefined
   act(() => {
     tree = create(createElement(EffortSlider, {
-      stops: STOPS, value: 'low', thumb, disabled: false, onCommit: () => {}, t,
+      stops: STOPS, value: 'low', thumb, theme, disabled: false, onCommit: () => {}, t,
     }))
   })
   const json = tree?.toJSON() as unknown as JsonNode
@@ -192,5 +196,85 @@ describe('effort-slider/appearance: sliderAppearanceOf', () => {
     expect(sliderAppearanceOf({ sliderTheme: 'bogus', sliderThumb: 'openai' })).toEqual({
       sliderTheme: 'radiation', sliderEffect: 'none', sliderThumb: 'openai',
     })
+  })
+})
+
+describe('effort-slider/themes: 主题轴注册与渲染', () => {
+  it('注册表按 id 暴露主题、每个已注册主题都在外观模型的合法主题表内', () => {
+    expect(Object.keys(THEMES)).toEqual(['radiation', 'mosaic'])
+    expect(MOSAIC_THEME_ID).toBe('mosaic')
+    expect(THEMES.mosaic).toBe(MOSAIC_THEME)
+    expect(THEMES.mosaic.id).toBe('mosaic')
+    expect(THEMES.mosaic.animate).toBe(true)
+    expect(typeof THEMES.mosaic.draw).toBe('function')
+    expect(THEMES.mosaic.css).toContain('[data-theme="mosaic"]')
+    for (const id of Object.keys(THEMES)) expect(SLIDER_THEMES).toContain(id)
+  })
+
+  it('每个已注册主题都能在 effect=none 下渲染：data-theme 正确、样式表按主题注入一次', () => {
+    for (const id of Object.keys(THEMES) as (keyof typeof THEMES)[]) {
+      const { tree, json } = renderSlider({ kind: 'runner', id: 'deepseek' }, id)
+      expect(json.props.role).toBe('slider')
+      expect(json.props['data-theme']).toBe(id)
+      expect(json.props['data-thumb']).toBe('deepseek')
+      expect(json.props['aria-valuenow']).toBe(1)
+      expect(json.props['aria-valuetext']).toBe('Low')
+      expect(String(json.props['data-effect'] ?? 'none')).toBe('none')
+      expect(findAll(json, (n) => String(n.props.className ?? '').includes('dsh-tl-effect'))).toHaveLength(0)
+      const styleId = id === 'radiation' ? 'dsh-thinking-levels-effort-slider' : `dsh-thinking-levels-effort-slider-${id}`
+      const sheet = headChildren.find((el) => el.id === styleId)
+      expect(sheet?.textContent).toContain('dsh-tl-track')
+      // radiation keeps its legacy unscoped sheet; newer themes scope under the zone attribute
+      expect(sheet?.textContent).toContain(id === 'radiation' ? '.dsh-tl-flare' : `[data-theme="${id}"]`)
+      act(() => { tree?.unmount() })
+    }
+  })
+
+  it('mosaic 渲染粒子墙 canvas 与像素网格（无 radiation flare/fill），未知主题回退 radiation', () => {
+    const { json } = renderSlider({ kind: 'block' }, 'mosaic')
+    expect(json.props['data-theme']).toBe('mosaic')
+    const dump = JSON.stringify(json)
+    expect(dump).toContain('dsh-tl-mosaic-canvas')
+    expect(dump).toContain('dsh-tl-mosaic-grid')
+    expect(dump).toContain('dsh-tl-track')
+    expect(dump).not.toContain('dsh-tl-flare')
+    expect(dump).not.toContain('dsh-tl-fill')
+    const fallback = renderSlider({ kind: 'block' }, 'bogus' as Parameters<typeof EffortSlider>[0]['theme'])
+    expect(fallback.json.props['data-theme']).toBe('radiation')
+    expect(resolveTheme('bogus')).toBe(THEMES.radiation)
+    expect(resolveTheme('mosaic')).toBe(MOSAIC_THEME)
+  })
+
+  it('drawMosaic：档位越高点亮格越多越亮；最高档叠加光束；reduced-motion 冻结时间', () => {
+    function paint(index: number, top = false, time = 0, reducedMotion = true) {
+      const rects: { x: number; y: number; w: number; h: number; style: string; alpha: number }[] = []
+      const state: ThemeDrawState = {
+        fraction: index / 4, index, count: 5, top, dragging: false, reducedMotion,
+      }
+      const gradient = () => { const g = { stops: [] as string[], addColorStop: (_o: number, c: string) => { g.stops.push(c) } }; return g }
+      const ctx = {
+        fillStyle: '',
+        clearRect: () => {},
+        createLinearGradient: gradient,
+        fillRect(x: number, y: number, w: number, h: number) {
+          const m = /rgba\([^)]*?,\s*([0-9.]+)\)/.exec(String(ctx.fillStyle))
+          rects.push({ x, y, w, h, style: String(ctx.fillStyle), alpha: m ? Number(m[1]) : 1 })
+        },
+      }
+      drawMosaic(ctx as unknown as CanvasRenderingContext2D, 160, 24, time, state)
+      const cells = rects.filter((r) => r.w === 3 && r.h === 3)
+      const beams = rects.filter((r) => r.h === 24)
+      return { cells, beams, meanAlpha: cells.reduce((s, r) => s + r.alpha, 0) / Math.max(1, cells.length) }
+    }
+    const low = paint(1)
+    const high = paint(4)
+    expect(low.cells.length).toBeGreaterThan(0)
+    expect(high.cells.length).toBeGreaterThan(low.cells.length)
+    expect(high.meanAlpha).toBeGreaterThan(low.meanAlpha)
+    expect(high.beams).toHaveLength(0)
+    const top = paint(4, true)
+    expect(top.beams).toHaveLength(1)
+    expect(paint(2, false, 0).cells).toEqual(paint(2, false, 9876).cells)
+    expect(paint(2, false, 0, false).cells).not.toEqual(paint(2, false, 9876, false).cells)
   })
 })

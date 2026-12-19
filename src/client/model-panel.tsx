@@ -931,6 +931,7 @@ export function ModelPanel({
                                 <EffortSlider
                                   stops={lineStops}
                                   value={lineEffort}
+                                  theme={sliderAppearance.sliderTheme}
                                   thumb={resolveThumb(sliderAppearance.sliderThumb, {
                                     provider: group.id, modelId: model.id, modelName: model.name,
                                   })}

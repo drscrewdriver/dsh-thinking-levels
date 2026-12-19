@@ -7,16 +7,28 @@
  */
 import type { SliderTheme } from './types.ts'
 import { RADIATION_THEME, RADIATION_THEME_ID } from './radiation.tsx'
+import { MOSAIC_THEME, MOSAIC_THEME_ID } from './mosaic.tsx'
 
 export type { SliderTheme, ThemeDrawState, ThemeTrackProps } from './types.ts'
 export { RADIATION_THEME, RADIATION_CSS, RADIATION_THEME_ID, RadiationTrack, drawRadiation } from './radiation.tsx'
+export { MOSAIC_THEME, MOSAIC_CSS, MOSAIC_THEME_ID, MosaicTrack, drawMosaic } from './mosaic.tsx'
 
-/** Registered track themes keyed by id. RS-1 ships the default only. */
+/** Registered track themes keyed by id. */
 export const THEMES = {
   [RADIATION_THEME_ID]: RADIATION_THEME,
+  [MOSAIC_THEME_ID]: MOSAIC_THEME,
 } as const
 
 export type ThemeId = keyof typeof THEMES
+
+/**
+ * Resolve a requested theme id to a registered theme. Unknown or not-yet-
+ * shipped ids fall back to the default radiation theme so a config value can
+ * never crash the slider.
+ */
+export function resolveTheme(id: string): SliderTheme {
+  return (THEMES as Record<string, SliderTheme>)[id] ?? RADIATION_THEME
+}
 
 const STYLE_PREFIX = 'dsh-thinking-levels-effort-slider'
 const injected = new Set<string>()

@@ -28,9 +28,10 @@ import {
 } from './geometry.ts'
 import { ensureRunnerStyle, RUNNERS } from './runners/index.ts'
 import type { RunnerSprite } from './runners/index.ts'
-import { ensureThemeStyle, THEMES } from './themes/index.ts'
+import { ensureThemeStyle, resolveTheme } from './themes/index.ts'
 import type { ThemeDrawState } from './themes/index.ts'
 import type { ThumbSpec } from './thumbs.ts'
+import type { SliderThemeId } from '../../slider-appearance.ts'
 
 /** One ordered stop of the track (already run through `orderEffortsForSlider`). */
 export interface EffortStop {
@@ -45,6 +46,8 @@ export interface EffortSliderProps {
   value: string | undefined
   /** Thumb to draw: a family runner strip or the block fallback. */
   thumb: ThumbSpec
+  /** Track theme id (default: the procedural radiation canvas). */
+  theme?: SliderThemeId
   /** Frozen while a route write is in flight. */
   disabled: boolean
   /** Commit the picked stop id (once per gesture / keypress). */
@@ -116,7 +119,7 @@ const labelActiveStyle: CSSProperties = {
  * The effort slider for one model line. Renders `null` for an empty stop list —
  * a thrown render would abdicate the whole model-seat entry.
  */
-export function EffortSlider({ stops, value, thumb, disabled, onCommit, t }: EffortSliderProps): JSX.Element | null {
+export function EffortSlider({ stops, value, thumb, theme: themeId = 'radiation', disabled, onCommit, t }: EffortSliderProps): JSX.Element | null {
   const [dragPos, setDragPos] = useState<number | null>(null)
   // Mirror for the pointer handlers: React state can lag one native event, which
   // would make a fast down→move→up gesture drop frames (or the release no-op).
@@ -129,7 +132,7 @@ export function EffortSlider({ stops, value, thumb, disabled, onCommit, t }: Eff
   })
   // Set by the canvas effect; one static frame per render under reduced motion.
   const redrawRef = useRef<(() => void) | null>(null)
-  const theme = THEMES.radiation
+  const theme = resolveTheme(themeId)
   const Track = theme.Track
 
   useEffect(() => {

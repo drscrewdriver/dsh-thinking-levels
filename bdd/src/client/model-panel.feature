@@ -5,7 +5,7 @@
 # @bdd-anchor: deepseekSectionOf
 # @bdd-anchor: contextWindowOf
 # @bdd-anchor: ModelPanel
-# @bdd-hash: c0ff9909c16b
+# @bdd-hash: 7263f8e9ed7f
 
 Feature: client/model-panel
   作为本仓维护者
