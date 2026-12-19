@@ -1,5 +1,12 @@
 # Changelog
 
+## 4.17.6-rc.1 (2026-12-19)
+
+**滑条外观三维组合 · RS-5 neon 胶囊主题（平涂修正）**
+
+- fix(effort-slider): `neon` 轨道改用 `background: #3567ff`（浅色 `#4b82ff`）简写，清除了从全局 `.dsh-tl-track` 继承的 radiation 渐变 background-image，保证强调色胶囊是平涂实底；擦除层仍由 CSS `mask-image` 软边叠加。
+- 验证：typecheck 0、lint 0、`tests/effort-slider-appearance.spec.tsx` 17 例通过（新增平涂 background 断言，禁止 `background-color` 写法）、build 0（`lib/client.js` 988,955 B）、check:version ok（4.17.6-rc.1）。
+- 本 rc 仅发布到 `rc` 标签；正式版仍将发布 4.17.6 到 `next`，`latest` 保持 4.17.1。
 ## 4.17.6-rc.0 (2026-12-19)
 
 **滑条外观三维组合 · RS-5 neon 胶囊主题**
