@@ -8,15 +8,18 @@
 import type { SliderTheme } from './types.ts'
 import { RADIATION_THEME, RADIATION_THEME_ID } from './radiation.tsx'
 import { MOSAIC_THEME, MOSAIC_THEME_ID } from './mosaic.tsx'
+import { NEON_THEME, NEON_THEME_ID } from './neon.tsx'
 
 export type { SliderTheme, ThemeDrawState, ThemeTrackProps } from './types.ts'
 export { RADIATION_THEME, RADIATION_CSS, RADIATION_THEME_ID, RadiationTrack, drawRadiation } from './radiation.tsx'
 export { MOSAIC_THEME, MOSAIC_CSS, MOSAIC_THEME_ID, MosaicTrack, drawMosaic } from './mosaic.tsx'
+export { NEON_THEME, NEON_CSS, NEON_THEME_ID, NeonTrack, drawNeon } from './neon.tsx'
 
 /** Registered track themes keyed by id. */
 export const THEMES = {
   [RADIATION_THEME_ID]: RADIATION_THEME,
   [MOSAIC_THEME_ID]: MOSAIC_THEME,
+  [NEON_THEME_ID]: NEON_THEME,
 } as const
 
 export type ThemeId = keyof typeof THEMES

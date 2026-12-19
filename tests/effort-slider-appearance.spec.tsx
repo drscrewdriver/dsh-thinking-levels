@@ -13,6 +13,7 @@ import { WHALE_RUN_STRIP, WHALE_RUN_STRIP_SRC } from '../src/client/whale-mascot
 import { DEFAULT_APPEARANCE, RUNNER_IDS, SLIDER_THUMBS, type RunnerId } from '../src/slider-appearance.ts'
 import { THEMES, resolveTheme } from '../src/client/effort-slider/themes/index.ts'
 import { drawMosaic, MOSAIC_THEME, MOSAIC_THEME_ID } from '../src/client/effort-slider/themes/mosaic.tsx'
+import { drawNeon, NEON_CSS, NEON_THEME, NEON_THEME_ID } from '../src/client/effort-slider/themes/neon.tsx'
 import type { ThemeDrawState } from '../src/client/effort-slider/themes/types.ts'
 import { SLIDER_THEMES } from '../src/slider-appearance.ts'
 
@@ -201,13 +202,22 @@ describe('effort-slider/appearance: sliderAppearanceOf', () => {
 
 describe('effort-slider/themes: 主题轴注册与渲染', () => {
   it('注册表按 id 暴露主题、每个已注册主题都在外观模型的合法主题表内', () => {
-    expect(Object.keys(THEMES)).toEqual(['radiation', 'mosaic'])
+    expect(Object.keys(THEMES)).toEqual(['radiation', 'mosaic', 'neon'])
     expect(MOSAIC_THEME_ID).toBe('mosaic')
     expect(THEMES.mosaic).toBe(MOSAIC_THEME)
     expect(THEMES.mosaic.id).toBe('mosaic')
     expect(THEMES.mosaic.animate).toBe(true)
     expect(typeof THEMES.mosaic.draw).toBe('function')
     expect(THEMES.mosaic.css).toContain('[data-theme="mosaic"]')
+    expect(NEON_THEME_ID).toBe('neon')
+    expect(THEMES.neon).toBe(NEON_THEME)
+    expect(THEMES.neon.id).toBe('neon')
+    expect(THEMES.neon.animate).toBe(true)
+    expect(typeof THEMES.neon.draw).toBe('function')
+    expect(NEON_CSS).toContain('[data-theme="neon"]')
+    expect(NEON_CSS).toContain('border-radius: 999px')
+    expect(NEON_CSS).toContain('mask-image')
+    expect(NEON_CSS).toContain('[data-top="1"] .dsh-tl-neon-wipe')
     for (const id of Object.keys(THEMES)) expect(SLIDER_THEMES).toContain(id)
   })
 
@@ -276,5 +286,48 @@ describe('effort-slider/themes: 主题轴注册与渲染', () => {
     expect(top.beams).toHaveLength(1)
     expect(paint(2, false, 0).cells).toEqual(paint(2, false, 9876).cells)
     expect(paint(2, false, 0, false).cells).not.toEqual(paint(2, false, 9876, false).cells)
+  })
+
+  it('neon 渲染强调色胶囊、满档擦除层与星尘 canvas，不回退到 radiation/neon 未知值', () => {
+    const { tree, json } = renderSlider({ kind: 'runner', id: 'deepseek' }, 'neon')
+    expect(json.props['data-theme']).toBe('neon')
+    const dump = JSON.stringify(json)
+    expect(dump).toContain('dsh-tl-neon-wipe')
+    expect(dump).toContain('dsh-tl-neon-dust')
+    expect(dump).toContain('dsh-tl-track')
+    expect(dump).not.toContain('dsh-tl-flare')
+    expect(dump).not.toContain('dsh-tl-fill')
+    expect(resolveTheme('neon')).toBe(NEON_THEME)
+    expect(headChildren.filter((el) => el.id === 'dsh-thinking-levels-effort-slider-neon')).toHaveLength(1)
+    act(() => { tree?.unmount() })
+  })
+
+  it('drawNeon：档位越高星尘越多越亮；顶档更亮；reduced-motion 冻结时间', () => {
+    function paint(index: number, top = false, time = 0, reducedMotion = true) {
+      const rects: { x: number; y: number; w: number; h: number; style: string; alpha: number }[] = []
+      const ctx = {
+        fillStyle: '',
+        clearRect: () => {},
+        fillRect(x: number, y: number, w: number, h: number) {
+          const m = /rgba\([^)]*?,\s*([0-9.]+)\)/.exec(String(ctx.fillStyle))
+          rects.push({ x, y, w, h, style: String(ctx.fillStyle), alpha: m ? Number(m[1]) : 1 })
+        },
+      }
+      const state: ThemeDrawState = {
+        fraction: index / 4, index, count: 5, top, dragging: false, reducedMotion,
+      }
+      drawNeon(ctx as unknown as CanvasRenderingContext2D, 160, 24, time, state)
+      const meanAlpha = rects.reduce((s, r) => s + r.alpha, 0) / Math.max(1, rects.length)
+      return { rects, meanAlpha }
+    }
+    const low = paint(1)
+    const high = paint(3)
+    const top = paint(4, true)
+    expect(low.rects.length).toBeGreaterThan(0)
+    expect(high.rects.length).toBeGreaterThan(low.rects.length)
+    expect(high.meanAlpha).toBeGreaterThan(low.meanAlpha)
+    expect(top.meanAlpha).toBeGreaterThanOrEqual(high.meanAlpha)
+    expect(paint(2, false, 0).rects).toEqual(paint(2, false, 9876).rects)
+    expect(paint(2, false, 0, false).rects).not.toEqual(paint(2, false, 9876, false).rects)
   })
 })

@@ -12,9 +12,9 @@
     ".cjs"
   ],
   "expect": {
-    "files": 53,
-    "mirrors": 53,
-    "anchors": 221
+    "files": 54,
+    "mirrors": 54,
+    "anchors": 226
   },
   "mirrors": [
     {
@@ -104,6 +104,10 @@
     {
       "src": "src/client/effort-slider/themes/mosaic.tsx",
       "mirror": "bdd/src/client/effort-slider/themes/mosaic.feature"
+    },
+    {
+      "src": "src/client/effort-slider/themes/neon.tsx",
+      "mirror": "bdd/src/client/effort-slider/themes/neon.feature"
     },
     {
       "src": "src/client/effort-slider/themes/radiation.tsx",
