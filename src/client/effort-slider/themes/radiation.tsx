@@ -15,7 +15,7 @@
 import type { CSSProperties, JSX } from 'react'
 import {
   CANVAS_CLASS, FLARE_CLASS, FLARE_H, FLARE_W, FILL_CLASS, GIRL_CLASS, KNOB_CLASS, RUN_CLASS,
-  RUN_KEYFRAMES, STRIP_CSS_W, TRACK_B, TRACK_CLASS, TRACK_H, ZONE_CLASS,
+  RUN_KEYFRAMES, STRIP_CSS_W, TICK_CLASS, TRACK_B, TRACK_CLASS, TRACK_H, ZONE_CLASS,
 } from '../geometry.ts'
 import type { SliderTheme, ThemeDrawState, ThemeTrackProps } from './types.ts'
 import type { SliderPalette } from '../../../slider-appearance.ts'
@@ -346,7 +346,7 @@ export function drawRadiation(
  * radiation canvas, the flare pill, and interior stop dots.
  */
 export function RadiationTrack({
-  stops, fraction, shownIndex, count, pad, canvasRef, palette,
+  stops, fraction, shownIndex, count, pad, canvasRef, palette, ticks = 'lit',
 }: ThemeTrackProps): JSX.Element {
   return (
     <div
@@ -371,11 +371,15 @@ export function RadiationTrack({
         style={{ left: `${fraction * 100}%`, top: '50%' }}
       />
       {/* Interior stops only: the rounded end caps swallow edge dots. */}
-      {stops.slice(1, -1).map((stop, offset) => {
+      {ticks !== 'hidden' && stops.slice(1, -1).map((stop, offset) => {
         const index = offset + 1
+        const passed = index <= shownIndex
+        const same = ticks === 'same'
         return (
           <div
             key={stop.id}
+            className={TICK_CLASS}
+            data-tick-lit={passed ? '1' : '0'}
             style={{
               position: 'absolute',
               bottom: `${TRACK_H / 2 - 3.5}px`,
@@ -383,13 +387,13 @@ export function RadiationTrack({
               width: '7px',
               height: '7px',
               borderRadius: '50%',
-              background: palette != null && index <= shownIndex ? 'var(--dsh-tl-color-current)' : '#fff',
+              background: same ? '#fff' : palette != null && passed ? 'var(--dsh-tl-color-current)' : '#fff',
               border: '1px solid var(--dsw-alias-border-l2)',
               boxSizing: 'border-box',
               transform: 'translateX(-50%)',
               pointerEvents: 'none',
               zIndex: 2,
-              opacity: index <= shownIndex ? 1 : 0.65,
+              opacity: same ? 0.65 : passed ? 1 : 0.65,
             }}
           />
         )

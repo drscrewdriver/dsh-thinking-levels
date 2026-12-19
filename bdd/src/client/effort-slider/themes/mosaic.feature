@@ -4,7 +4,7 @@
 # @bdd-anchor: drawMosaic
 # @bdd-anchor: MosaicTrack
 # @bdd-anchor: MOSAIC_THEME
-# @bdd-hash: ec397a65249f
+# @bdd-hash: 5a32fb011804
 
 Feature: client/effort-slider/themes/mosaic
   作为本仓维护者

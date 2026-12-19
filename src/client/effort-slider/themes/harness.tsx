@@ -15,6 +15,7 @@ import type { CSSProperties, JSX } from 'react'
 import { TRACK_B, TRACK_CLASS, TRACK_H, ZONE_CLASS, at } from '../geometry.ts'
 import type { SliderTheme, ThemeDrawState, ThemeTrackProps } from './types.ts'
 import { lightenRgb, paletteRgbAt, rgbaOf } from '../palette.ts'
+import { fillParticle, particleShapeOf, particleSymbolOf } from '../particles.ts'
 
 export const HARNESS_THEME_ID = 'harness'
 const CANVAS = 'dsh-tl-harness-canvas'
@@ -141,6 +142,8 @@ export function drawHarness(
   const cy = height / 2
   const nodeX = (i: number): number => (count <= 1 ? width / 2 : HARNESS_PAD + (i / (count - 1)) * span)
   const current = state.palette === null || state.palette === undefined ? null : paletteRgbAt(state.palette, state.fraction)
+  const shape = particleShapeOf(state)
+  const symbol = particleSymbolOf(state)
 
   // Light chain: one filament per adjacent node pair; passed links glow.
   context.lineCap = 'round'
@@ -216,10 +219,16 @@ export function drawHarness(
       const rise = ((t * 0.6 + sprayNoise(d, 7)) % 1 + 1) % 1
       const dx = nx * width
       const dy = base - amp * 0.9 - rise * height * 0.55
-      context.fillStyle = current === null
+      const color = current === null
         ? `rgba(196, 236, 255, ${((1 - rise) * 0.8).toFixed(3)})`
         : rgbaOf(lightenRgb(current, 0.6), (1 - rise) * 0.8)
-      context.fillRect(dx, Math.max(0, dy), 2, 2)
+      const top = Math.max(0, dy)
+      if (shape === 'circle') {
+        context.fillStyle = color
+        context.fillRect(dx, top, 2, 2)
+      } else {
+        fillParticle(context, dx + 1, top + 1, 1.5, shape, symbol, color)
+      }
     }
   }
 
@@ -244,7 +253,7 @@ export function drawHarness(
 /* ── Track surface ────────────────────────────────────────────────────── */
 
 export function HarnessTrack({
-  stops, shownIndex, count, pad, canvasRef,
+  stops, shownIndex, count, pad, canvasRef, ticks = 'lit',
 }: ThemeTrackProps): JSX.Element {
   const denominator = Math.max(1, count - 1)
   return (
@@ -259,16 +268,22 @@ export function HarnessTrack({
       } as CSSProperties}
     >
       <canvas ref={canvasRef} className={CANVAS} />
-      {stops.map((stop, index) => (
-        <div
-          key={stop.id}
-          className={NODE}
-          data-harness-node={index}
-          data-node-index={index}
-          data-lit={index <= shownIndex ? '1' : '0'}
-          style={{ left: at(index / denominator, HARNESS_PAD) }}
-        />
-      ))}
+      {ticks !== 'hidden' && stops.map((stop, index) => {
+        const passed = index <= shownIndex
+        // `same` keeps every node in the dim unpassed style; `lit` (default) lights reached nodes.
+        const lit = ticks === 'same' ? '0' : passed ? '1' : '0'
+        return (
+          <div
+            key={stop.id}
+            className={NODE}
+            data-harness-node={index}
+            data-node-index={index}
+            data-tick-lit={passed ? '1' : '0'}
+            data-lit={lit}
+            style={{ left: at(index / denominator, HARNESS_PAD) }}
+          />
+        )
+      })}
     </div>
   )
 }

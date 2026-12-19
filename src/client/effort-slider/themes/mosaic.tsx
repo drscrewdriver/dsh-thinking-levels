@@ -12,9 +12,10 @@
  * mosaic slider is on screen.
  */
 import type { CSSProperties, JSX } from 'react'
-import { TRACK_B, TRACK_CLASS, TRACK_H, ZONE_CLASS } from '../geometry.ts'
+import { TICK_CLASS, TRACK_B, TRACK_CLASS, TRACK_H, ZONE_CLASS } from '../geometry.ts'
 import type { SliderTheme, ThemeDrawState, ThemeTrackProps } from './types.ts'
 import { lightenRgb, paletteRgbAt, rgbaOf } from '../palette.ts'
+import { fillParticle, particleShapeOf, particleSymbolOf } from '../particles.ts'
 
 export const MOSAIC_THEME_ID = 'mosaic'
 const CANVAS = 'dsh-tl-mosaic-canvas'
@@ -114,6 +115,8 @@ export function drawMosaic(
   const level = state.count <= 1 ? 0 : Math.min(1, Math.max(0, state.index / (state.count - 1)))
   const current = state.palette === null || state.palette === undefined ? null : paletteRgbAt(state.palette, state.fraction)
   const progress = Math.min(1, Math.max(0, state.fraction))
+  const shape = particleShapeOf(state)
+  const symbol = particleSymbolOf(state)
   const speed = state.dragging ? 2.6 : 1
   const pulse = state.reducedMotion ? 0.6 : 0.5 + 0.5 * Math.sin(time * 0.0042 * speed)
   for (let row = 0; row < rows; row += 1) {
@@ -135,10 +138,16 @@ export function drawMosaic(
       const green = Math.round(96 + 134 * hot)
       const blue = Math.round(206 + 49 * hot)
       const alpha = Math.min(0.96, 0.26 + 0.66 * hot)
-      context.fillStyle = current === null
+      const color = current === null
         ? `rgba(${Math.min(255, red)}, ${Math.min(255, green)}, ${Math.min(255, blue)}, ${alpha})`
         : rgbaOf(lightenRgb(current, Math.min(0.72, hot * 0.5 + (state.top ? 0.16 * pulse : 0))), alpha)
-      context.fillRect(col * cell, row * cell, cell - 1, cell - 1)
+      if (shape === 'circle') {
+        context.fillStyle = color
+        context.fillRect(col * cell, row * cell, cell - 1, cell - 1)
+      } else {
+        // Opt-in silhouettes replace the 4px pixel block with a shaped particle.
+        fillParticle(context, col * cell + (cell - 1) / 2, row * cell + (cell - 1) / 2, 1.8, shape, symbol, color)
+      }
     }
   }
   if (!state.top) return
@@ -161,7 +170,7 @@ export function drawMosaic(
 /* ── Track surface ────────────────────────────────────────────────────── */
 
 export function MosaicTrack({
-  stops, shownIndex, count, pad, canvasRef, palette,
+  stops, shownIndex, count, pad, canvasRef, palette, ticks = 'lit',
 }: ThemeTrackProps): JSX.Element {
   const level = count <= 1 ? 0 : shownIndex / (count - 1)
   return (
@@ -180,11 +189,15 @@ export function MosaicTrack({
         style={{ '--dsh-tl-mosaic-level': String(level) } as CSSProperties}
       />
       <canvas ref={canvasRef} className={CANVAS} />
-      {stops.slice(1, -1).map((stop, offset) => {
+      {ticks !== 'hidden' && stops.slice(1, -1).map((stop, offset) => {
         const index = offset + 1
+        const passed = index <= shownIndex
+        const same = ticks === 'same'
         return (
           <div
             key={stop.id}
+            className={TICK_CLASS}
+            data-tick-lit={passed ? '1' : '0'}
             style={{
               position: 'absolute',
               bottom: `${TRACK_H / 2 - 3}px`,
@@ -192,8 +205,12 @@ export function MosaicTrack({
               width: '6px',
               height: '6px',
               borderRadius: '50%',
-              background: palette != null && index <= shownIndex ? 'var(--dsh-tl-color-current)' : index <= shownIndex ? '#eaf4ff' : 'rgba(234, 244, 255, .36)',
-              boxShadow: palette != null && index <= shownIndex ? '0 0 6px var(--dsh-tl-color-current)' : index <= shownIndex ? '0 0 6px rgba(130, 200, 255, .9)' : 'none',
+              background: same
+                ? 'rgba(234, 244, 255, .36)'
+                : palette != null && passed ? 'var(--dsh-tl-color-current)' : passed ? '#eaf4ff' : 'rgba(234, 244, 255, .36)',
+              boxShadow: same
+                ? 'none'
+                : palette != null && passed ? '0 0 6px var(--dsh-tl-color-current)' : passed ? '0 0 6px rgba(130, 200, 255, .9)' : 'none',
               transform: 'translateX(-50%)',
               pointerEvents: 'none',
               zIndex: 2,

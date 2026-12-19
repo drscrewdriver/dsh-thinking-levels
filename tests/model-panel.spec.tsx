@@ -448,3 +448,38 @@ describe('ModelPanel context ring (issue #16)', () => {
     expect((trigger.props.style as Record<string, unknown>).minWidth).toBe(0)
   })
 })
+
+describe('ModelPanel sliderModelRing (RS-15)', () => {
+  const triggerOf = (renderer: RendererFace): InstanceFace => find(renderer, { 'aria-label': 'model.panel.choose' })
+
+  it('默认关闭：data-model-ring=off 且触发按钮不带彩环 boxShadow', () => {
+    const renderer = renderPanel('high', { level: 'high' })
+    const trigger = triggerOf(renderer)
+    expect(trigger.props['data-model-ring']).toBe('off')
+    expect((trigger.props.style as Record<string, unknown>).boxShadow).toBeUndefined()
+  })
+
+  it('开启后按钮 data-model-ring=on，环色取当前档位在三段配色里的插值', () => {
+    const low = renderPanel('low', {
+      level: 'low', sliderModelRing: true,
+      sliderColorStart: '#12d1a0', sliderColorMid: '#4a84ff', sliderColorMax: '#c04bff',
+    })
+    const lowTrigger = triggerOf(low)
+    expect(lowTrigger.props['data-model-ring']).toBe('on')
+    expect((lowTrigger.props.style as Record<string, unknown>).boxShadow).toBe('0 0 0 2px #4a84ff, 0 0 10px #4a84ff')
+
+    const high = renderPanel('high', {
+      level: 'high', sliderModelRing: true,
+      sliderColorStart: '#12d1a0', sliderColorMid: '#4a84ff', sliderColorMax: '#c04bff',
+    })
+    const highTrigger = triggerOf(high)
+    expect((highTrigger.props.style as Record<string, unknown>).boxShadow).toBe('0 0 0 2px #c04bff, 0 0 10px #c04bff')
+  })
+
+  it('未设自定义配色时借用当前主题代表色，并随主题切换', () => {
+    const radiation = renderPanel('high', { level: 'high', sliderModelRing: true, sliderTheme: 'radiation' })
+    expect((triggerOf(radiation).props.style as Record<string, unknown>).boxShadow).toBe('0 0 0 2px #c04bff, 0 0 10px #c04bff')
+    const harness = renderPanel('high', { level: 'high', sliderModelRing: true, sliderTheme: 'harness' })
+    expect((triggerOf(harness).props.style as Record<string, unknown>).boxShadow).toBe('0 0 0 2px #b6ecff, 0 0 10px #b6ecff')
+  })
+})

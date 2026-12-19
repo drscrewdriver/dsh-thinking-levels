@@ -136,6 +136,7 @@ export function EffortSlider({ stops, value, thumb, theme: themeId = 'radiation'
   // Live FX state for the canvas loop, immune to stale handler closures.
   const fxRef = useRef<EffectDrawState>({
     fraction: 0, index: 0, count: 0, top: false, dragging: false, reducedMotion: false, novaBurstAt: null, palette: null,
+    particleShape: 'circle', particleSymbol: '✦',
   })
   // One-shot nova trigger: armed only after the slider has been seen below the
   // top stop, so mounting a menu that already sits on the top stop stays inert.
@@ -271,6 +272,8 @@ export function EffortSlider({ stops, value, thumb, theme: themeId = 'radiation'
     reducedMotion: fxRef.current.reducedMotion,
     novaBurstAt: nova.burstAt,
     palette: palette ?? null,
+    particleShape: appearanceValue.sliderParticleShape,
+    particleSymbol: appearanceValue.sliderParticleSymbol,
   }
   const paletteCurrent = palette === null ? undefined : paletteColorAt(palette, shownFraction)
   const paletteStyle = (palette === null
@@ -350,6 +353,8 @@ export function EffortSlider({ stops, value, thumb, theme: themeId = 'radiation'
       data-theme={theme.id}
       data-effect={effectSpec.id}
       data-palette={palette === null ? 'theme' : 'custom'}
+      data-ticks={appearanceValue.sliderTicks}
+      data-particle-shape={appearanceValue.sliderParticleShape}
       data-nova-armed={nova.armed ? '1' : '0'}
       data-nova-burst={novaBurst ? '1' : '0'}
       data-thumb={thumb.kind === 'runner' ? thumb.id : 'block'}
@@ -378,6 +383,9 @@ export function EffortSlider({ stops, value, thumb, theme: themeId = 'radiation'
         pad={pad}
         canvasRef={canvasRef}
         palette={palette}
+        ticks={appearanceValue.sliderTicks}
+        particleShape={appearanceValue.sliderParticleShape}
+        particleSymbol={appearanceValue.sliderParticleSymbol}
       />
       {effectSpec.draw !== undefined && effectSpec.id !== 'none' && (
         <canvas

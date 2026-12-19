@@ -41,6 +41,8 @@ export const FILL_CLASS = 'dsh-tl-fill'
 export const CANVAS_CLASS = 'dsh-tl-canvas'
 export const FLARE_CLASS = 'dsh-tl-flare'
 export const RUN_KEYFRAMES = 'dsh-tl-whale-run-keyframes'
+/** Stop tick dot rendered by themes (interior stops; harness uses its nodes). */
+export const TICK_CLASS = 'dsh-tl-tick'
 
 /**
  * Tick/label/thumb x position inside the padded rail (percent of the zone).

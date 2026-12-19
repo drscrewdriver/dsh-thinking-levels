@@ -11,6 +11,7 @@
 import type { SliderEffectId } from '../../slider-appearance.ts'
 import type { ThemeDrawState } from './themes/types.ts'
 import { lightenRgb, paletteRgbAt } from './palette.ts'
+import { fillParticle, particleShapeOf, particleSymbolOf } from './particles.ts'
 
 /** Live slider state handed to an effect painter (theme shape + burst timing). */
 export interface EffectDrawState extends ThemeDrawState {
@@ -99,6 +100,8 @@ function paintStardust(
   const t = state.reducedMotion ? 0 : time
   const pace = state.dragging ? 2 : 1
   const tick = t * 0.001 * pace
+  const shape = particleShapeOf(state)
+  const symbol = particleSymbolOf(state)
 
   // 1. Soft light ribbon weaving through the zone.
   const ribbonAlpha = 0.16 + 0.2 * level + (state.top ? 0.08 : 0)
@@ -137,10 +140,7 @@ function paintStardust(
     const twinkle = state.reducedMotion ? 0.8 : 0.5 + 0.5 * Math.sin(t * 0.003 * pace + i * 1.7)
     const alpha = Math.min(0.95, (0.22 + 0.5 * level + (state.top ? 0.12 : 0)) * (0.55 + 0.45 * twinkle))
     const radius = i % 5 === 0 ? 1.5 : 0.9
-    context.beginPath()
-    context.arc(x, y, radius, 0, Math.PI * 2)
-    context.fillStyle = rgba(tint, alpha)
-    context.fill()
+    fillParticle(context, x, y, radius, shape, symbol, rgba(tint, alpha))
   }
 
   // 3. Twinkling four-point stars scattered across the zone.
@@ -214,6 +214,8 @@ function paintNova(
   const warm: Rgb = state.palette ? lightenRgb(gold, 0.45) : [255, 244, 214]
   const originX = Math.min(width - 10, 10 + state.fraction * Math.max(0, width - 20))
   const originY = height * 0.62
+  const shape = particleShapeOf(state)
+  const symbol = particleSymbolOf(state)
 
   // 1. Bright core flash.
   const flashRadius = 4 + 15 * eased
@@ -249,10 +251,7 @@ function paintNova(
     const x = sx + (originX - sx) * eased + swirl
     const y = sy + (originY - sy) * eased + Math.cos(i * 1.3 + p * 5) * (1 - p) * 2
     const alpha = Math.min(0.95, 0.25 + 0.7 * fade)
-    context.beginPath()
-    context.arc(x, y, i % 3 === 0 ? 1.6 : 1, 0, Math.PI * 2)
-    context.fillStyle = rgba(warm, alpha)
-    context.fill()
+    fillParticle(context, x, y, i % 3 === 0 ? 1.6 : 1, shape, symbol, rgba(warm, alpha))
   }
 
   // 4. Light blades fanning out of the burst.

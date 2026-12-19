@@ -5,7 +5,7 @@
 # @bdd-anchor: PAD_MASCOT
 # @bdd-anchor: PAD_KNOB
 # @bdd-anchor: GIRL_W
-# @bdd-hash: 173a11daa507
+# @bdd-hash: bf03769fa28f
 
 Feature: client/effort-slider/geometry
   作为本仓维护者

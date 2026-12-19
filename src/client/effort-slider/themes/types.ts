@@ -7,7 +7,7 @@
  * commit path — those stay in the slider host.
  */
 import type { ComponentType, RefObject } from 'react'
-import type { SliderPalette, ThemePalette } from '../../../slider-appearance.ts'
+import type { SliderPalette, SliderParticleShapeId, SliderTicksId, ThemePalette } from '../../../slider-appearance.ts'
 import type { EffortStop } from '../index.tsx'
 
 /** Live state handed to a theme's canvas painter. */
@@ -26,6 +26,10 @@ export interface ThemeDrawState {
   reducedMotion: boolean
   /** Resolved custom three-stop palette; null/absent = stock theme colors. */
   palette?: SliderPalette | null
+  /** Particle silhouette for canvas particles (default `circle`). */
+  particleShape?: SliderParticleShapeId
+  /** Custom glyph used when `particleShape === 'custom'` (default `✦`). */
+  particleSymbol?: string
 }
 
 /** Props handed to a theme's Track component. */
@@ -46,6 +50,12 @@ export interface ThemeTrackProps {
   canvasRef: RefObject<HTMLCanvasElement>
   /** Resolved custom palette, or null when the theme keeps its stock colors. */
   palette?: SliderPalette | null
+  /** Passed-tick style: highlighted white (default), same as the rest, hidden. */
+  ticks?: SliderTicksId
+  /** Particle silhouette carried for themes that paint DOM particles. */
+  particleShape?: SliderParticleShapeId
+  /** Custom glyph for `particleShape === 'custom'`. */
+  particleSymbol?: string
 }
 
 /** One registered track theme. */

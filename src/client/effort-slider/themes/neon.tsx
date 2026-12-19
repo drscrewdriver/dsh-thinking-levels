@@ -11,9 +11,10 @@
  * overrides the default sheet while a neon slider is mounted.
  */
 import type { CSSProperties, JSX } from 'react'
-import { TRACK_B, TRACK_CLASS, TRACK_H, ZONE_CLASS } from '../geometry.ts'
+import { TICK_CLASS, TRACK_B, TRACK_CLASS, TRACK_H, ZONE_CLASS } from '../geometry.ts'
 import type { SliderTheme, ThemeDrawState, ThemeTrackProps } from './types.ts'
 import { lightenRgb, paletteRgbAt, rgbaOf } from '../palette.ts'
+import { fillParticle, particleShapeOf, particleSymbolOf } from '../particles.ts'
 
 export const NEON_THEME_ID = 'neon'
 const DUST = 'dsh-tl-neon-dust'
@@ -115,6 +116,8 @@ export function drawNeon(
   const level = state.count <= 1 ? 0 : Math.min(1, Math.max(0, state.index / (state.count - 1)))
   const current = state.palette === null || state.palette === undefined ? null : paletteRgbAt(state.palette, state.fraction)
   const speed = state.dragging ? 2.4 : 1
+  const shape = particleShapeOf(state)
+  const symbol = particleSymbolOf(state)
   const count = Math.round(16 + 26 * level + (state.top ? 8 : 0))
   for (let i = 0; i < count; i += 1) {
     const x = Math.floor(dustNoise(i, 1) * width)
@@ -124,17 +127,24 @@ export function drawNeon(
       : 0.56 + 0.44 * Math.sin(time * 0.0036 * speed + i * 1.73)
     const alpha = Math.min(0.96, (0.24 + 0.58 * level + (state.top ? 0.12 : 0)) * twinkle)
     const size = i % 4 === 0 ? 2 : 1
-    context.fillStyle = current === null
+    const color = current === null
       ? (state.top ? `rgba(240, 248, 255, ${alpha})` : `rgba(196, 224, 255, ${alpha})`)
       : rgbaOf(lightenRgb(current, state.top ? 0.35 : 0.1 + 0.3 * level), alpha)
-    context.fillRect(Math.min(width - size, x), Math.min(height - size, y), size, size)
+    const dx = Math.min(width - size, x)
+    const dy = Math.min(height - size, y)
+    if (shape === 'circle') {
+      context.fillStyle = color
+      context.fillRect(dx, dy, size, size)
+    } else {
+      fillParticle(context, dx + size / 2, dy + size / 2, size === 2 ? 1.6 : 1.1, shape, symbol, color)
+    }
   }
 }
 
 /* ── Track surface ────────────────────────────────────────────────────── */
 
 export function NeonTrack({
-  stops, shownIndex, count, pad, canvasRef, palette,
+  stops, shownIndex, count, pad, canvasRef, palette, ticks = 'lit',
 }: ThemeTrackProps): JSX.Element {
   const level = count <= 1 ? 0 : shownIndex / (count - 1)
   return (
@@ -153,11 +163,15 @@ export function NeonTrack({
         style={{ '--dsh-tl-neon-level': String(level) } as CSSProperties}
       />
       <canvas ref={canvasRef} className={DUST} />
-      {stops.slice(1, -1).map((stop, offset) => {
+      {ticks !== 'hidden' && stops.slice(1, -1).map((stop, offset) => {
         const index = offset + 1
+        const passed = index <= shownIndex
+        const same = ticks === 'same'
         return (
           <div
             key={stop.id}
+            className={TICK_CLASS}
+            data-tick-lit={passed ? '1' : '0'}
             style={{
               position: 'absolute',
               bottom: `${TRACK_H / 2 - 2}px`,
@@ -165,8 +179,12 @@ export function NeonTrack({
               width: '4px',
               height: '4px',
               borderRadius: '50%',
-              background: palette != null && index <= shownIndex ? 'var(--dsh-tl-color-current)' : index <= shownIndex ? '#ffffff' : 'rgba(255, 255, 255, .5)',
-              boxShadow: palette != null && index <= shownIndex ? '0 0 6px var(--dsh-tl-color-current)' : index <= shownIndex ? '0 0 6px rgba(206, 230, 255, .95)' : 'none',
+              background: same
+                ? 'rgba(255, 255, 255, .5)'
+                : palette != null && passed ? 'var(--dsh-tl-color-current)' : passed ? '#ffffff' : 'rgba(255, 255, 255, .5)',
+              boxShadow: same
+                ? 'none'
+                : palette != null && passed ? '0 0 6px var(--dsh-tl-color-current)' : passed ? '0 0 6px rgba(206, 230, 255, .95)' : 'none',
               transform: 'translateX(-50%)',
               pointerEvents: 'none',
               zIndex: 2,

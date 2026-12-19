@@ -12,9 +12,9 @@
     ".cjs"
   ],
   "expect": {
-    "files": 59,
-    "mirrors": 59,
-    "anchors": 251
+    "files": 60,
+    "mirrors": 60,
+    "anchors": 255
   },
   "mirrors": [
     {
@@ -64,6 +64,10 @@
     {
       "src": "src/client/effort-slider/palette.ts",
       "mirror": "bdd/src/client/effort-slider/palette.feature"
+    },
+    {
+      "src": "src/client/effort-slider/particles.ts",
+      "mirror": "bdd/src/client/effort-slider/particles.feature"
     },
     {
       "src": "src/client/effort-slider/runners/claude.ts",

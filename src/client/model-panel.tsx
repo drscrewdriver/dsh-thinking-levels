@@ -45,7 +45,9 @@ import { ContextRing } from './context-ring.tsx'
 import { EffortSlider } from './effort-slider/index.tsx'
 import { sliderAppearanceOf } from './effort-slider/appearance.ts'
 import { resolveThumb } from './effort-slider/thumbs.ts'
-import { orderEffortsForSlider } from '../thinking-level.ts'
+import { nearestEffortStopIndex, orderEffortsForSlider } from '../thinking-level.ts'
+import { resolveTheme } from './effort-slider/themes/index.ts'
+import { paletteColorAt, resolveSliderPalette } from '../slider-appearance.ts'
 import { CONTEXT_WINDOW_PRESETS, formatContextWindow, validateContextWindow } from '../context-window.ts'
 import { TeamModeRow } from './team-mode-row.tsx'
 import type { TeamSwitchFace } from './team-mode-row.tsx'
@@ -806,11 +808,26 @@ export function ModelPanel({
     ? `→ ${effortName(actualEffort)}`
     : undefined
 
+  // Opt-in model-button ring (`sliderModelRing`): color = the current stop's
+  // palette color. Empty custom stops borrow the active theme's stops; the
+  // default (ring off) leaves the trigger style untouched.
+  const ringOn = sliderAppearance.sliderModelRing
+  const ringStops = currentReasoning === undefined ? [] : orderEffortsForSlider(currentReasoning.efforts)
+  const ringIndex = ringStops.length <= 1 ? 0 : nearestEffortStopIndex(ringStops, intentEffort)
+  const ringFraction = ringStops.length <= 1 ? 0 : ringIndex / (ringStops.length - 1)
+  const ringTheme = resolveTheme(sliderAppearance.sliderTheme)
+  const ringPalette = resolveSliderPalette(ringTheme.palette, sliderAppearance) ?? ringTheme.palette
+  const ringColor = paletteColorAt(ringPalette, ringFraction)
+  const triggerStyleFor: CSSProperties = ringOn
+    ? { ...triggerStyle, boxShadow: `0 0 0 2px ${ringColor}, 0 0 10px ${ringColor}` }
+    : triggerStyle
+
   return (
     <div ref={rootRef} style={rootStyle}>
       <button
         type="button"
-        style={triggerStyle}
+        style={triggerStyleFor}
+        data-model-ring={ringOn ? 'on' : 'off'}
         aria-expanded={open}
         aria-haspopup="dialog"
         aria-label={t('model.panel.choose')}
