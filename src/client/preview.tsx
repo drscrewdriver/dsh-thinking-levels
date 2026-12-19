@@ -8,7 +8,7 @@ import { useState } from 'react'
 import type { CSSProperties, JSX } from 'react'
 import { EffortSlider } from './effort-slider/index.tsx'
 import type { ThumbSpec } from './effort-slider/thumbs.ts'
-import type { SliderEffectId, SliderThemeId } from '../slider-appearance.ts'
+import type { SliderAppearance, SliderEffectId, SliderThemeId } from '../slider-appearance.ts'
 
 /** Sample stops shown on the preview stage (fixed, never host values). */
 export const PREVIEW_STOPS = [
@@ -28,6 +28,8 @@ export interface SliderPreviewProps {
   effect?: SliderEffectId
   /** Thumb strip or block fallback rendered by the preview. */
   thumb?: ThumbSpec
+  /** Full appearance snapshot (palette / ticks / particle shape for the live stage). */
+  appearance?: SliderAppearance
   /** Bump to remount the slider (replay its entrance animations). */
   replayKey?: number
   /** Locale copy thunk. */
@@ -53,6 +55,7 @@ export function SliderPreview({
   theme = 'radiation',
   effect = 'none',
   thumb = { kind: 'block' },
+  appearance,
   replayKey = 0,
   t,
 }: SliderPreviewProps): JSX.Element {
@@ -71,6 +74,7 @@ export function SliderPreview({
         theme={theme}
         effect={effect}
         thumb={thumb}
+        appearance={appearance}
         disabled={false}
         onCommit={setValue}
         t={t}

@@ -1,8 +1,10 @@
 # @bdd-source: src/client/appearance-card.tsx
 # @bdd-anchor: SliderAppearanceField
 # @bdd-anchor: SliderAppearanceCardProps
+# @bdd-anchor: APPEARANCE_RESET_FIELDS
+# @bdd-anchor: PALETTE_RESET_FIELDS
 # @bdd-anchor: SliderAppearanceCard
-# @bdd-hash: 8d6cd40375ae
+# @bdd-hash: cc27e0e093db
 
 Feature: client/appearance-card
   作为本仓维护者
@@ -11,7 +13,7 @@ Feature: client/appearance-card
 
   Scenario: 【现状】client/appearance-card 的导出面与锚点一致
     Given 源码文件 "src/client/appearance-card.tsx" 存在于当前工作树
-    And 其导出面包含 `SliderAppearanceField`、`SliderAppearanceCardProps`、`SliderAppearanceCard`
+    And 其导出面包含 `SliderAppearanceField`、`SliderAppearanceCardProps`、`APPEARANCE_RESET_FIELDS`、`PALETTE_RESET_FIELDS`、`SliderAppearanceCard`
     When 运行本仓门禁测试（含 bdd-anchors 核对）
     Then 镜像 bdd/src/client/appearance-card.feature 的锚点与源码导出一一对应
 

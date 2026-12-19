@@ -7,11 +7,11 @@ import { describe, expect, it } from 'vitest'
 import { createElement } from 'react'
 import { act, create } from 'react-test-renderer'
 import { ThinkingLevelsCard } from '../src/client/card.tsx'
-import { SliderAppearanceCard } from '../src/client/appearance-card.tsx'
+import { SliderAppearanceCard, PALETTE_RESET_FIELDS } from '../src/client/appearance-card.tsx'
 import type { SliderAppearanceField } from '../src/client/appearance-card.tsx'
 import { SliderPreview, PREVIEW_STOPS } from '../src/client/preview.tsx'
 import { EffortSlider } from '../src/client/effort-slider/index.tsx'
-import { DEFAULT_APPEARANCE, SLIDER_EFFECTS, SLIDER_THEMES, SLIDER_THUMBS } from '../src/slider-appearance.ts'
+import { DEFAULT_APPEARANCE, DEFAULT_PALETTE, SLIDER_EFFECTS, SLIDER_PARTICLE_SHAPES, SLIDER_THEMES, SLIDER_THUMBS, SLIDER_TICKS } from '../src/slider-appearance.ts'
 
 const t = (key: string): string => key
 const headChildren: { tag: string; id: string; textContent: string }[] = []
@@ -115,7 +115,8 @@ describe('SliderAppearanceCard: 主题卡 + 恢复默认 + 只读', () => {
       expect(radio.props['disabled']).toBe(false)
       expect(radio.children?.[0]).toBe(`appearance.theme.${String(radio.props['data-theme-card'])}`)
     }
-    expect(findAll(json, (n) => n.props['role'] === 'radiogroup')).toHaveLength(3)
+    // themes, effects, thumbs, ticks and particle shapes.
+    expect(findAll(json, (n) => n.props['role'] === 'radiogroup')).toHaveLength(5)
     act(() => { tree.unmount() })
   })
 
@@ -149,8 +150,8 @@ describe('SliderAppearanceCard: 主题卡 + 恢复默认 + 只读', () => {
     act(() => { tree.unmount() })
   })
 
-  it('恢复默认写回 DEFAULT_APPEARANCE 三值（radiation/none/auto）', () => {
-    const { tree, writes, json } = renderCard({ sliderTheme: 'neon', sliderEffect: 'nova', sliderThumb: 'claude' })
+  it('恢复默认写回 DEFAULT_APPEARANCE 全部 10 字段（三轴 + 七字段配色）', () => {
+    const { tree, writes, json } = renderCard({ sliderTheme: 'neon', sliderEffect: 'nova', sliderThumb: 'claude', sliderColorStart: '#ff0000', sliderColorMid: '#00ff00', sliderColorMax: '#0000ff', sliderTicks: 'hidden', sliderModelRing: true, sliderParticleShape: 'custom', sliderParticleSymbol: '★' })
     const reset = findAll(json, (n) => n.props['data-appearance-reset'] !== undefined)[0]
     expect(reset?.props['disabled']).toBe(false)
     act(() => { (reset?.props['onClick'] as () => void)() })
@@ -158,8 +159,15 @@ describe('SliderAppearanceCard: 主题卡 + 恢复默认 + 只读', () => {
       { field: 'sliderTheme', value: DEFAULT_APPEARANCE.sliderTheme },
       { field: 'sliderEffect', value: DEFAULT_APPEARANCE.sliderEffect },
       { field: 'sliderThumb', value: DEFAULT_APPEARANCE.sliderThumb },
+      { field: 'sliderColorStart', value: DEFAULT_APPEARANCE.sliderColorStart },
+      { field: 'sliderColorMid', value: DEFAULT_APPEARANCE.sliderColorMid },
+      { field: 'sliderColorMax', value: DEFAULT_APPEARANCE.sliderColorMax },
+      { field: 'sliderTicks', value: DEFAULT_APPEARANCE.sliderTicks },
+      { field: 'sliderModelRing', value: DEFAULT_APPEARANCE.sliderModelRing },
+      { field: 'sliderParticleShape', value: DEFAULT_APPEARANCE.sliderParticleShape },
+      { field: 'sliderParticleSymbol', value: DEFAULT_APPEARANCE.sliderParticleSymbol },
     ])
-    expect(writes.map((w) => w.value)).toEqual(['radiation', 'none', 'auto'])
+    expect(writes.map((w) => w.value)).toEqual(['radiation', 'none', 'auto', '', '', '', 'lit', false, 'circle', '✦'])
     act(() => { tree.unmount() })
   })
 
@@ -353,6 +361,231 @@ describe('ThinkingLevelsCard 接线：滑条外观组', () => {
     const radios = findAll(json, (n) => n.props.role === 'radio')
     expect(radios.length).toBeGreaterThanOrEqual(4)
     expect(radios.every((r) => r.props['disabled'] === true)).toBe(true)
+    act(() => { tree.unmount() })
+  })
+})
+
+describe('SliderAppearanceCard: 配色与刻度组（RS-16）', () => {
+  const change = (el: Node | undefined, value: string) => {
+    act(() => { (el?.props['onChange'] as (event: unknown) => void)({ target: { value } }) })
+  }
+  const click = (el: Node | undefined) => {
+    act(() => { (el?.props['onClick'] as () => void)() })
+  }
+  const byProp = (root: unknown, prop: string, value?: unknown) =>
+    findAll(root, (n) => n.props[prop] !== undefined && (value === undefined || n.props[prop] === value))
+
+  it('默认渲染：三段颜色为空并提供取色器/hex 文本/跟随主题；刻度三态、彩环开关、四形状、符号与恢复配色默认齐备', () => {
+    const { tree, json } = renderCard({})
+    for (const field of ['sliderColorStart', 'sliderColorMid', 'sliderColorMax']) {
+      const text = byProp(json, 'data-color-text', field)[0]
+      expect(text?.type).toBe('input')
+      expect(text?.props.value).toBe('')
+      expect(text?.props.disabled).toBe(false)
+      expect(text?.props.placeholder).toBe('#rrggbb')
+      const picker = byProp(json, 'data-color-picker', field)[0]
+      expect(picker?.type).toBe('input')
+      expect(picker?.props.type).toBe('color')
+      expect(String(picker?.props.value)).toMatch(/^#[0-9a-f]{6}$/)
+      expect(picker?.props.disabled).toBe(false)
+      expect(byProp(json, 'data-color-clear', field)[0]?.props.disabled).toBe(false)
+    }
+    const ticks = byProp(json, 'data-tick-option')
+    expect(ticks.map((n) => n.props['data-tick-option'])).toEqual([...SLIDER_TICKS])
+    expect(ticks.map((n) => n.props['aria-checked'])).toEqual([true, false, false])
+    expect(ticks.map((n) => n.children?.[0])).toEqual(['appearance.tick.lit', 'appearance.tick.same', 'appearance.tick.hidden'])
+    const ring = byProp(json, 'data-model-ring-toggle')[0]
+    expect(ring?.props.role).toBe('switch')
+    expect(ring?.props['aria-checked']).toBe(false)
+    expect(ring?.children?.[0]).toBe('appearance.ring')
+    const shapes = byProp(json, 'data-particle-shape-option')
+    expect(shapes.map((n) => n.props['data-particle-shape-option'])).toEqual([...SLIDER_PARTICLE_SHAPES])
+    expect(shapes.map((n) => n.props['aria-checked'])).toEqual([true, false, false, false])
+    expect(shapes.map((n) => n.children?.[0])).toEqual(['appearance.shape.circle', 'appearance.shape.diamond', 'appearance.shape.star4', 'appearance.shape.custom'])
+    const symbol = byProp(json, 'data-particle-symbol')[0]
+    expect(symbol?.props.value).toBe('✦')
+    expect(symbol?.props.disabled).toBe(false)
+    expect(byProp(json, 'data-palette-reset')[0]?.props.disabled).toBe(false)
+    expect(byProp(json, 'data-appearance-palette')).toHaveLength(1)
+    act(() => { tree.unmount() })
+  })
+
+  it('三段颜色：取色器与合法 hex 写规整小写值；非法草稿不写并可回退；跟随主题清空写空串', () => {
+    const { tree, writes, json } = renderCard({})
+    change(byProp(json, 'data-color-picker', 'sliderColorStart')[0], '#FF0000')
+    change(byProp(json, 'data-color-text', 'sliderColorMid')[0], '#00FF88')
+    expect(writes).toEqual([
+      { field: 'sliderColorStart', value: '#ff0000' },
+      { field: 'sliderColorMid', value: '#00ff88' },
+    ])
+    writes.length = 0
+    // Partial/invalid drafts never reach the host and stay visible until blur.
+    change(byProp(json, 'data-color-text', 'sliderColorMax')[0], '#12')
+    expect(writes).toEqual([])
+    let after = tree.toJSON() as Node
+    expect(byProp(after, 'data-color-text', 'sliderColorMax')[0]?.props.value).toBe('#12')
+    // Blur restores the stored value (empty = follow theme).
+    act(() => { (byProp(after, 'data-color-text', 'sliderColorMax')[0]?.props['onBlur'] as () => void)() })
+    after = tree.toJSON() as Node
+    expect(byProp(after, 'data-color-text', 'sliderColorMax')[0]?.props.value).toBe('')
+    // The follow-theme buttons clear each stop back to ''.
+    for (const field of ['sliderColorStart', 'sliderColorMid', 'sliderColorMax']) {
+      click(byProp(after, 'data-color-clear', field)[0])
+    }
+    expect(writes).toEqual([
+      { field: 'sliderColorStart', value: '' },
+      { field: 'sliderColorMid', value: '' },
+      { field: 'sliderColorMax', value: '' },
+    ])
+    act(() => { tree.unmount() })
+  })
+
+  it('刻度三态/彩环开关/粒子形状/自定义字形逐一写值；回显当前选中态', () => {
+    const { tree, writes, json } = renderCard({})
+    for (const tick of SLIDER_TICKS) click(byProp(json, 'data-tick-option', tick)[0])
+    expect(writes.slice(0, 3)).toEqual(SLIDER_TICKS.map((value) => ({ field: 'sliderTicks', value })))
+    writes.length = 0
+    click(byProp(json, 'data-model-ring-toggle')[0])
+    expect(writes).toEqual([{ field: 'sliderModelRing', value: true }])
+    writes.length = 0
+    for (const shape of SLIDER_PARTICLE_SHAPES) click(byProp(json, 'data-particle-shape-option', shape)[0])
+    expect(writes).toEqual(SLIDER_PARTICLE_SHAPES.map((value) => ({ field: 'sliderParticleShape', value })))
+    writes.length = 0
+    change(byProp(json, 'data-particle-symbol')[0], '  ★xyz')
+    expect(writes).toEqual([{ field: 'sliderParticleSymbol', value: '★' }])
+    writes.length = 0
+    // Whitespace-only input writes nothing while typing; blur restores the default glyph.
+    change(byProp(json, 'data-particle-symbol')[0], '   ')
+    expect(writes).toEqual([])
+    const after = tree.toJSON() as Node
+    act(() => { (byProp(after, 'data-particle-symbol')[0]?.props['onBlur'] as () => void)() })
+    expect(writes).toEqual([{ field: 'sliderParticleSymbol', value: '✦' }])
+    act(() => { tree.unmount() })
+
+    const on = renderCard({ sliderTicks: 'same', sliderModelRing: true, sliderParticleShape: 'custom', sliderParticleSymbol: '★', sliderColorStart: '#aabbcc' })
+    expect(byProp(on.json, 'data-tick-option', 'same')[0]?.props['aria-checked']).toBe(true)
+    expect(byProp(on.json, 'data-model-ring-toggle')[0]?.props['aria-checked']).toBe(true)
+    expect(byProp(on.json, 'data-particle-shape-option', 'custom')[0]?.props['aria-checked']).toBe(true)
+    expect(byProp(on.json, 'data-particle-symbol')[0]?.props.value).toBe('★')
+    expect(byProp(on.json, 'data-color-text', 'sliderColorStart')[0]?.props.value).toBe('#aabbcc')
+    expect(byProp(on.json, 'data-color-picker', 'sliderColorStart')[0]?.props.value).toBe('#aabbcc')
+    click(byProp(on.json, 'data-model-ring-toggle')[0])
+    click(byProp(on.json, 'data-tick-option', 'same')[0])
+    expect(on.writes).toEqual([{ field: 'sliderModelRing', value: false }, { field: 'sliderTicks', value: 'same' }])
+    act(() => { on.tree.unmount() })
+  })
+
+  it('恢复配色默认只写回七个新字段的 DEFAULT_PALETTE 默认值，不触碰三轴；整个外观默认写回十字段', () => {
+    const { tree, writes, json } = renderCard({
+      sliderTheme: 'harness', sliderEffect: 'aurora', sliderThumb: 'claude',
+      sliderColorStart: '#112233', sliderColorMid: '#445566', sliderColorMax: '#778899',
+      sliderTicks: 'same', sliderModelRing: true, sliderParticleShape: 'custom', sliderParticleSymbol: '★',
+    })
+    click(byProp(json, 'data-palette-reset')[0])
+    expect(writes).toEqual(PALETTE_RESET_FIELDS.map((field) => ({ field, value: DEFAULT_PALETTE[field] })))
+    expect(writes.map((w) => w.value)).toEqual(['', '', '', 'lit', false, 'circle', '✦'])
+    expect(writes.map((w) => w.field)).not.toContain('sliderTheme')
+    act(() => { tree.unmount() })
+  })
+
+  it('readonly 禁用全部配色控件，强行触发事件不写值', () => {
+    const { tree, writes, json } = renderCard({
+      sliderTicks: 'same', sliderModelRing: true, sliderParticleShape: 'custom', sliderParticleSymbol: '★', sliderColorStart: '#112233',
+    }, { readonly: true })
+    const controls = findAll(json, (n) => [
+      'data-color-picker', 'data-color-text', 'data-color-clear', 'data-tick-option',
+      'data-model-ring-toggle', 'data-particle-shape-option', 'data-particle-symbol', 'data-palette-reset',
+    ].some((prop) => n.props[prop] !== undefined))
+    expect(controls).toHaveLength(3 * 3 + SLIDER_TICKS.length + 1 + SLIDER_PARTICLE_SHAPES.length + 1 + 1)
+    expect(controls.every((c) => c.props['disabled'] === true)).toBe(true)
+    for (const c of controls) {
+      if (typeof c.props['onClick'] === 'function') click(c)
+      if (typeof c.props['onChange'] === 'function') change(c, '#ffffff')
+      if (typeof c.props['onBlur'] === 'function') act(() => { (c.props['onBlur'] as () => void)() })
+    }
+    expect(writes).toEqual([])
+    act(() => { tree.unmount() })
+  })
+
+  it('预览舞台接收完整外观：自定义三段色/刻度/形状渲染为 data-* 与内联 --dsh-tl-color-*，拖动仍不写宿主', () => {
+    const { tree, writes, json } = renderCard({
+      sliderTheme: 'radiation', sliderEffect: 'stardust', sliderThumb: 'auto',
+      sliderColorStart: '#FF0000', sliderColorMid: '#00FF00', sliderColorMax: '#0000FF',
+      sliderTicks: 'hidden', sliderParticleShape: 'diamond', sliderParticleSymbol: '★',
+    })
+    const slider = findAll(json, (n) => n.props.role === 'slider')[0]
+    expect(slider?.props['data-palette']).toBe('custom')
+    expect(slider?.props['data-ticks']).toBe('hidden')
+    expect(slider?.props['data-particle-shape']).toBe('diamond')
+    const style = slider?.props.style as Record<string, string>
+    expect(style['--dsh-tl-color-start']).toBe('#ff0000')
+    expect(style['--dsh-tl-color-mid']).toBe('#00ff00')
+    expect(style['--dsh-tl-color-max']).toBe('#0000ff')
+    expect(style['--dsh-tl-color-current']).toMatch(/^#[0-9a-f]{6}$/)
+    // Defaults keep the theme palette path.
+    const stock = renderCard({})
+    expect(findAll(stock.json, (n) => n.props.role === 'slider')[0]?.props['data-palette']).toBe('theme')
+    expect(findAll(stock.json, (n) => n.props.role === 'slider')[0]?.props['data-ticks']).toBe('lit')
+    expect(findAll(stock.json, (n) => n.props.role === 'slider')[0]?.props['data-particle-shape']).toBe('circle')
+    const preview = tree.root.findByType(EffortSlider)
+    act(() => { (preview.props['onCommit'] as (id: string) => void)('max') })
+    expect(writes).toEqual([])
+    act(() => { stock.tree.unmount() })
+    act(() => { tree.unmount() })
+  })
+})
+
+
+describe('ThinkingLevelsCard 接线：配色与刻度（RS-16）', () => {
+  function renderSettings(value: Record<string, unknown>) {
+    const writes: Write[] = []
+    const tlSnap = { status: 'ready', value, revision: 1, writable: true, base: {}, user: {}, mode: 'host' }
+    const tlScope = {
+      getSnapshot: () => tlSnap,
+      subscribe: () => () => {},
+      set: (field: string, v: unknown) => { writes.push({ field, value: v }); return Promise.resolve(true) },
+      unset: () => Promise.resolve(true),
+    }
+    const piSnap = { status: 'ready', value: { mode: 'host', providers: {} }, revision: 1, writable: true, base: {}, user: {}, mode: 'host' }
+    const piAiScope = {
+      getSnapshot: () => piSnap,
+      subscribe: () => () => {},
+      set: () => Promise.resolve(true),
+      unset: () => Promise.resolve(true),
+    }
+    let tree = freshTree()
+    act(() => { tree = makeTree(createElement(ThinkingLevelsCard as never, { t, scope: tlScope, piAiScope } as never)) })
+    return { tree, writes }
+  }
+  const byProp = (root: unknown, prop: string, value?: unknown) =>
+    findAll(root, (n) => n.props[prop] !== undefined && (value === undefined || n.props[prop] === value))
+
+  it('刻度/彩环/形状/颜色文本经 writeTl 写入 scope，乐观更新后预览即时切换且不写三轴', () => {
+    const { tree, writes } = renderSettings({ takeoverUi: true, sliderTheme: 'radiation', sliderTicks: 'lit', sliderModelRing: false, sliderParticleShape: 'circle' })
+    let json = tree.toJSON() as Node
+    act(() => { (byProp(json, 'data-tick-option', 'same')[0]?.props['onClick'] as () => void)() })
+    expect(writes).toContainEqual({ field: 'sliderTicks', value: 'same' })
+    json = tree.toJSON() as Node
+    expect(byProp(json, 'data-tick-option', 'same')[0]?.props['aria-checked']).toBe(true)
+    expect(byProp(json, 'role', 'slider')[0]?.props['data-ticks']).toBe('same')
+
+    act(() => { (byProp(json, 'data-model-ring-toggle')[0]?.props['onClick'] as () => void)() })
+    expect(writes).toContainEqual({ field: 'sliderModelRing', value: true })
+    json = tree.toJSON() as Node
+    expect(byProp(json, 'data-model-ring-toggle')[0]?.props['aria-checked']).toBe(true)
+
+    act(() => { (byProp(json, 'data-particle-shape-option', 'diamond')[0]?.props['onClick'] as () => void)() })
+    expect(writes).toContainEqual({ field: 'sliderParticleShape', value: 'diamond' })
+    json = tree.toJSON() as Node
+    expect(byProp(json, 'role', 'slider')[0]?.props['data-particle-shape']).toBe('diamond')
+
+    act(() => { (byProp(json, 'data-color-text', 'sliderColorStart')[0]?.props['onChange'] as (e: unknown) => void)({ target: { value: '#123456' } }) })
+    expect(writes).toContainEqual({ field: 'sliderColorStart', value: '#123456' })
+    json = tree.toJSON() as Node
+    const slider = byProp(json, 'role', 'slider')[0]
+    expect(slider?.props['data-palette']).toBe('custom')
+    expect((slider?.props.style as Record<string, string>)['--dsh-tl-color-start']).toBe('#123456')
+    expect(writes.map((w) => w.field).filter((f) => ['sliderTheme', 'sliderEffect', 'sliderThumb'].includes(f))).toEqual([])
     act(() => { tree.unmount() })
   })
 })

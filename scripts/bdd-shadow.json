@@ -14,7 +14,7 @@
   "expect": {
     "files": 60,
     "mirrors": 60,
-    "anchors": 255
+    "anchors": 257
   },
   "mirrors": [
     {

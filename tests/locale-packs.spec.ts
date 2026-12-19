@@ -148,3 +148,34 @@ describe('degrade path: runtime without addLanguage', () => {
     expect(register).toHaveBeenCalledTimes(9)
   })
 })
+
+
+describe('RS-16 slider palette & ticks copy in all ten dictionaries', () => {
+  const dictionaries = { zh, en, ja, ko, fr, de: deDict, it: itDict, ru, es, pt }
+  const KEYS = [
+    'appearance.palette', 'appearance.palette.hint',
+    'appearance.palette.start', 'appearance.palette.mid', 'appearance.palette.max',
+    'appearance.palette.follow', 'appearance.palette.invalid', 'appearance.palette.reset',
+    'appearance.ticks', 'appearance.tick.lit', 'appearance.tick.same', 'appearance.tick.hidden',
+    'appearance.ring', 'appearance.shapes',
+    'appearance.shape.circle', 'appearance.shape.diamond', 'appearance.shape.star4', 'appearance.shape.custom',
+    'appearance.symbol',
+  ] as const
+
+  it('defines every palette/ticks key as a non-empty string in every locale', () => {
+    for (const [locale, dict] of Object.entries(dictionaries)) {
+      for (const key of KEYS) {
+        expect(typeof dict[key], `${locale} ${key}`).toBe('string')
+        expect(dict[key].trim().length, `${locale} ${key}`).toBeGreaterThan(0)
+      }
+    }
+  })
+
+  it('localizes the group title away from Chinese in non-CJK locales', () => {
+    for (const [locale, dict] of Object.entries(dictionaries)) {
+      if (['zh', 'ja'].includes(locale)) continue
+      expect(dict['appearance.palette'], locale).not.toMatch(/[\u4e00-\u9fff]/)
+      expect(dict['appearance.palette.reset'], locale).not.toMatch(/[\u4e00-\u9fff]/)
+    }
+  })
+})

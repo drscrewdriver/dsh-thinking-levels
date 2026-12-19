@@ -38,7 +38,7 @@ import { EffortSyncSection } from './effort-sync-ui.tsx'
 import { SamplingSection, resolveSamplingEntry, samplingOf, type SamplingEntry } from './sampling-ui.tsx'
 import { CompactionPolicySection } from './compaction-policy-ui.tsx'
 import { SliderAppearanceCard } from './appearance-card.tsx'
-import type { SliderEffectId, SliderThemeId, SliderThumbId } from '../slider-appearance.ts'
+import type { SliderEffectId, SliderParticleShapeId, SliderThemeId, SliderThumbId, SliderTicksId } from '../slider-appearance.ts'
 import { suggestedEffortsFor, type SuggestionMiss, type TierSuggestion } from '../model-effort-catalog.ts'
 
 /** One injected face: the plugin's own scope plus the llm-pi-ai namespace scope. */
@@ -1853,11 +1853,18 @@ export function ThinkingLevelsCard({ t, scope, piAiScope, ocScope, deepseekScope
     sliderTheme: SliderThemeId
     sliderEffect: SliderEffectId
     sliderThumb: SliderThumbId
+    sliderColorStart: string
+    sliderColorMid: string
+    sliderColorMax: string
+    sliderTicks: SliderTicksId
+    sliderModelRing: boolean
+    sliderParticleShape: SliderParticleShapeId
+    sliderParticleSymbol: string
   }>
   // Optimistic overlay for this card's own writes (plan §E): same contract as
   // the capability card's overlay — clear on resolve(true), roll back + banner
   // on resolve(false).
-  const [pendingTl, setPendingTl] = useState<Partial<{ enabled: boolean; level: EffortId; subagentLevel: EffortId | 'inherit'; allowDowngrade: boolean; allowUpgrade: boolean; takeover: boolean; takeoverUi: boolean; contextRing: boolean; defaultPricing: PricingPolicy; simpleTools: string[]; sliderTheme: SliderThemeId; sliderEffect: SliderEffectId; sliderThumb: SliderThumbId }>>({})
+  const [pendingTl, setPendingTl] = useState<Partial<{ enabled: boolean; level: EffortId; subagentLevel: EffortId | 'inherit'; allowDowngrade: boolean; allowUpgrade: boolean; takeover: boolean; takeoverUi: boolean; contextRing: boolean; defaultPricing: PricingPolicy; simpleTools: string[]; sliderTheme: SliderThemeId; sliderEffect: SliderEffectId; sliderThumb: SliderThumbId; sliderColorStart: string; sliderColorMid: string; sliderColorMax: string; sliderTicks: SliderTicksId; sliderModelRing: boolean; sliderParticleShape: SliderParticleShapeId; sliderParticleSymbol: string }>>({})
   const [writeErrorTl, setWriteErrorTl] = useState<string | null>(null)
   // The simple-tool allowlist is edited as free text (comma/space separated) and
   // written back as a deduped string[]; the local text is the source of truth for
@@ -1870,7 +1877,7 @@ export function ThinkingLevelsCard({ t, scope, piAiScope, ocScope, deepseekScope
   const rawSub = (viewValue as { subagentLevel?: unknown }).subagentLevel
   const subagentLevel = SUBAGENT_OPTIONS.includes(rawSub as EffortId | 'inherit') ? rawSub as EffortId | 'inherit' : 'inherit'
   const defaultPricing = PRICING_OPTIONS.includes(viewValue.defaultPricing as PricingPolicy) ? viewValue.defaultPricing as PricingPolicy : 'estimate'
-  const writeTl = (field: 'enabled' | 'level' | 'subagentLevel' | 'allowDowngrade' | 'allowUpgrade' | 'simpleTools' | 'takeover' | 'takeoverUi' | 'contextRing' | 'defaultPricing' | 'sliderTheme' | 'sliderEffect' | 'sliderThumb', v: unknown): void => {
+  const writeTl = (field: 'enabled' | 'level' | 'subagentLevel' | 'allowDowngrade' | 'allowUpgrade' | 'simpleTools' | 'takeover' | 'takeoverUi' | 'contextRing' | 'defaultPricing' | 'sliderTheme' | 'sliderEffect' | 'sliderThumb' | 'sliderColorStart' | 'sliderColorMid' | 'sliderColorMax' | 'sliderTicks' | 'sliderModelRing' | 'sliderParticleShape' | 'sliderParticleSymbol', v: unknown): void => {
     setPendingTl((cur) => ({ ...cur, [field]: v as never }))
     void setWithRetry(scope, field, v).then(({ ok }) => {
       setPendingTl((cur) => {

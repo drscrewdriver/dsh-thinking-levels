@@ -3,7 +3,7 @@
 # @bdd-anchor: PREVIEW_INITIAL_VALUE
 # @bdd-anchor: SliderPreviewProps
 # @bdd-anchor: SliderPreview
-# @bdd-hash: 4d868d63d3f9
+# @bdd-hash: 682e893ec131
 
 Feature: client/preview
   作为本仓维护者
