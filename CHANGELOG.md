@@ -1,5 +1,15 @@
 # Changelog
 
+## 4.17.16 (2026-12-19)
+
+**滑条外观三维组合 · RS-15 刻度三态 + 模型按钮彩环 + 粒子形状 · 正式版（`next` 通道）**
+
+- 汇总 rc：刻度三态落 DOM（根 `data-ticks=lit|same|hidden`，刻度节点 `dsh-tl-tick` + `data-tick-lit`，harness 节点随三态点亮/同暗/隐藏）；新增 `particles.ts`（`circle` 默认原路径 / `diamond` / `star4` / `custom` 以 `fillText` 绘制 `sliderParticleSymbol` 首字形，空则 `✦`），根 `data-particle-shape`，作用于 stardust/nova/aurora 与 mosaic 点亮格、neon 星尘、harness 满档波峰飞溅光点；`model-panel.tsx` 在 `sliderModelRing=true` 时给触发按钮加 `data-model-ring="on"` 与当前档位 current 色彩环，默认 `off` 无彩环。
+- 测试：新增 `tests/effort-slider-look.spec.tsx` 10 例 + `tests/model-panel.spec.tsx` 增 3 例（24 例）；整套 vitest 42 文件 674 例全过（0 skip / 0 fail），BDD 镜像 60 个（新增 `bdd/src/client/effort-slider/particles.feature`）。
+- rc 发布：`00aa23d chore(release): 4.17.16-rc.0` / tag `v4.17.16-rc.0`；npm rc shasum `2fc85904b7606d50c9d7b6736527fc12a78202c4`、tgz 1,454,288 B；registry `rc=4.17.16-rc.0`、`next=4.17.15`、`latest=4.17.1`；GitHub prerelease v4.17.16-rc.0。
+- farm 冒烟（0.3.0-rc.2，`takeoverUi:true`，`sliderTheme:mosaic` + 自定义三色 `#12d1a0/#4a84ff/#c04bff`，4 组配置）：①`lit/circle/ring:true` → `data-ticks=lit`、`data-particle-shape=circle`、3 个 `.dsh-tl-tick`（已过点 lit=1 bg `rgb(46,171,208)` + glow，未过点 bg `rgba(234,244,255,0.36)`），`[data-model-ring]` attr=on、computed shadow `rgb(18,209,160) 0 0 0 2px, rgb(18,209,160) 0 0 10px`（拖到 Auto 后与滑条 current `#12d1a0` 一致），canvas litPx 906→717；②`same/diamond/ring:false` → 3 刻度全部 bg `rgba(234,244,255,0.36)`/shadow none，ring attr=off shadow none，`data-particle-shape=diamond`，canvas litPx 962；③`hidden/star4` → `data-ticks=hidden`、`[data-tick]` 0 个、ring off，`data-particle-shape=star4`，litPx 966；④`lit/custom ✦` → `data-particle-shape=custom`、3 刻度、ring off，litPx 798。各臂 console 空、allEvents 8（过滤 willReadFrequently）；截图 `shots/rs15-*.png`（含别名 `rs15-ticks-{lit,same,hidden}.png`、`rs15-ring-{on,off}.png`、`rs15-shape-{circle,diamond,star4,custom}.png`）。
+- 验证：typecheck 0、lint 0、vitest 42 文件 674 例、bdd:check 60/60、test:shadow 60、build 0（`lib/client.js` 1,050,963 B）、check:version ok（4.17.16）；冒烟后已还原 farm cell 至 4.17.1 基线。
+- 按 `next` 通道发布：`next`=4.17.16，`latest` 保持 4.17.1，`rc`=4.17.16-rc.0，`dsh-*` 线标签不随之移动，GitHub Release 不设 Latest 徽标。
 ## 4.17.16-rc.0 (2026-12-19)
 
 **滑条外观三维组合 · RS-15 刻度三态 + 模型按钮彩环 + 粒子形状（rc 预发布，`rc` 通道）**
