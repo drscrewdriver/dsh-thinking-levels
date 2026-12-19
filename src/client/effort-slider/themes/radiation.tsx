@@ -133,17 +133,17 @@ body:not([data-ds-dark-theme]) .${CANVAS_CLASS} { mix-blend-mode: normal; }
     0 0 31px rgba(171, 53, 255, .66),
     0 3px 8px rgba(0, 0, 0, .32);
 }
-.${ZONE_CLASS}[data-top="1"] .${TRACK_CLASS} { animation: dsh-tl-dark-breathe 1.9s ease-in-out infinite; }
+.${ZONE_CLASS}[data-motion="live"][data-top="1"] .${TRACK_CLASS} { animation: dsh-tl-dark-breathe 1.9s ease-in-out infinite; }
 @keyframes dsh-tl-dark-breathe {
   0%, 100% { box-shadow: inset 0 1px 0 rgba(196,204,255,.16), 0 3px 10px rgba(18,25,72,.4); }
   50% { box-shadow: inset 0 1px 0 rgba(220,214,255,.24), 0 0 21px rgba(111,66,255,.5); }
 }
-body:not([data-ds-dark-theme]) .${ZONE_CLASS}[data-top="1"] .${TRACK_CLASS} { animation-name: dsh-tl-light-breathe; }
+body:not([data-ds-dark-theme]) .${ZONE_CLASS}[data-motion="live"][data-top="1"] .${TRACK_CLASS} { animation-name: dsh-tl-light-breathe; }
 @keyframes dsh-tl-light-breathe {
   0%, 100% { box-shadow: inset 0 1px 0 rgba(255,255,255,.9), inset 0 0 0 1px rgba(67,124,193,.16), 0 3px 10px rgba(48,101,165,.13); }
   50% { box-shadow: inset 0 1px 0 rgba(255,255,255,.95), inset 0 0 0 1px rgba(67,124,193,.22), 0 3px 10px rgba(31,102,190,.22), 0 0 19px rgba(31,105,201,.24); }
 }
-.${RUN_CLASS} { animation: ${RUN_KEYFRAMES} 0.72s steps(8, end) infinite alternate; }
+.${ZONE_CLASS}[data-motion="live"] .${RUN_CLASS} { animation: ${RUN_KEYFRAMES} 0.72s steps(8, end) infinite alternate; }
 @keyframes ${RUN_KEYFRAMES} {
   from { background-position-x: 0; }
   to { background-position-x: -${STRIP_CSS_W}px; }
@@ -159,8 +159,8 @@ body:not([data-ds-dark-theme]) .${ZONE_CLASS}[data-top="1"] .${TRACK_CLASS} { an
   filter: drop-shadow(0 2px 1px rgba(0, 0, 0, .28)) drop-shadow(0 0 8px rgba(87, 137, 255, .68));
 }
 @media (prefers-reduced-motion: reduce) {
-  .${ZONE_CLASS}[data-top="1"] .${TRACK_CLASS} { animation: none; }
-  .${RUN_CLASS} { animation: none; }
+  .${ZONE_CLASS}[data-motion="live"][data-top="1"] .${TRACK_CLASS} { animation: none; }
+  .${ZONE_CLASS}[data-motion="live"] .${RUN_CLASS} { animation: none; }
   .${FLARE_CLASS}, .${FILL_CLASS}, .${KNOB_CLASS} { transition: none; }
 }
 /* Custom level palette (opt-in): every accent reads the root's inline vars. */

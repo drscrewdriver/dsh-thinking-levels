@@ -43,11 +43,11 @@ function findAll(root: unknown, pred: (n: JsonNode) => boolean): JsonNode[] {
   return out
 }
 
-function renderSlider(effect?: Parameters<typeof EffortSlider>[0]['effect'], theme?: Parameters<typeof EffortSlider>[0]['theme']) {
+function renderSlider(effect?: Parameters<typeof EffortSlider>[0]['effect'], theme?: Parameters<typeof EffortSlider>[0]['theme'], ambient?: boolean) {
   let tree: ReturnType<typeof create> | undefined
   act(() => {
     tree = create(createElement(EffortSlider, {
-      stops: STOPS, value: 'low', thumb: { kind: 'runner', id: 'deepseek' }, theme, effect, disabled: false, onCommit: () => {}, t,
+      stops: STOPS, value: 'low', thumb: { kind: 'runner', id: 'deepseek' }, theme, effect, ambient, disabled: false, onCommit: () => {}, t,
     }))
   })
   return { tree, json: tree?.toJSON() as unknown as JsonNode }
@@ -77,9 +77,10 @@ describe('effort-slider/effects: 注册表与宿主接线', () => {
     expect(EFFECT_CANVAS_STYLE).toMatchObject({ position: 'absolute', pointerEvents: 'none', mixBlendMode: 'screen' })
   })
 
-  it('默认 effect=none 时不渲染特效 canvas；stardust 渲染 [data-effect-layer] 且根节点带 data-effect', () => {
+  it('默认 effect=none 时不渲染特效 canvas；静止态无论有无特效都 data-motion=static；显式特效渲染 [data-effect-layer] 且根节点带 data-effect；ambient 预览为 live；标签上下错开', () => {
     const none = renderSlider()
     expect(none.json.props['data-effect']).toBe('none')
+    expect(none.json.props['data-motion']).toBe('static')
     expect(none.json.props.role).toBe('slider')
     expect(findAll(none.json, (n) => n.props['data-effect-layer'] !== undefined)).toHaveLength(0)
     act(() => { none.tree?.unmount() })
@@ -87,6 +88,7 @@ describe('effort-slider/effects: 注册表与宿主接线', () => {
     const star = renderSlider('stardust', 'radiation')
     expect(star.json.props['data-effect']).toBe('stardust')
     expect(star.json.props['data-theme']).toBe('radiation')
+    expect(star.json.props['data-motion']).toBe('static')
     const layers = findAll(star.json, (n) => n.props['data-effect-layer'] !== undefined)
     expect(layers).toHaveLength(1)
     expect(layers[0]?.type).toBe('canvas')
@@ -111,8 +113,18 @@ describe('effort-slider/effects: 注册表与宿主接线', () => {
 
     const unknown = renderSlider('bogus' as Parameters<typeof EffortSlider>[0]['effect'], 'mosaic')
     expect(unknown.json.props['data-effect']).toBe('none')
+    expect(unknown.json.props['data-motion']).toBe('static')
     expect(findAll(unknown.json, (n) => n.props['data-effect-layer'] !== undefined)).toHaveLength(0)
     act(() => { unknown.tree?.unmount() })
+
+    const ambient = renderSlider('none', 'radiation', true)
+    expect(ambient.json.props['data-motion']).toBe('live')
+    // Two label rows below the track: even stops lower, odd stops upper; zone grows to fit.
+    expect((ambient.json.props.style as Record<string, string>).height).toBe('88px')
+    expect(ambient.json.props.role).toBe('slider')
+    const labels = findAll(ambient.json, (n) => n.props['data-label-stop'] !== undefined)
+    expect(labels.map((n) => (n.props.style as Record<string, string>).bottom)).toEqual(['0px', '15px', '0px'])
+    act(() => { ambient.tree?.unmount() })
   })
 
   it('effect 轴与四主题正交：每个已注册主题都能带 stardust 层渲染', () => {
@@ -299,7 +311,7 @@ describe('effort-slider/effects: stardust 绘制', () => {
 })
 
 describe('effort-slider/effects: 挂载循环', () => {
-  it('主题与特效共用一条 rAF：四种特效挂载都只调度一次；非法特效不建 canvas；卸载取消', () => {
+  it('主题与特效共用一条 rAF：空闲时（含显式特效静止态）零调度；ambient 预览调度一次；未注册特效不调度；卸载取消', () => {
     let rafCalls = 0
     let cancelled = 0
     let nextId = 1
@@ -321,33 +333,44 @@ describe('effort-slider/effects: 挂载循环', () => {
     }
     ;(globalThis as { ResizeObserver?: unknown }).ResizeObserver = RO
     ;(globalThis as { MutationObserver?: unknown }).MutationObserver = MO
-    const mount = (effect: Parameters<typeof EffortSlider>[0]['effect']) => {
+    const mount = (effect: Parameters<typeof EffortSlider>[0]['effect'], ambient = false) => {
       let tree: ReturnType<typeof create> | undefined
       act(() => {
         const make = create as unknown as (el: unknown, options: unknown) => ReturnType<typeof create>
         tree = make(createElement(EffortSlider, {
-          stops: STOPS, value: 'low', thumb: { kind: 'block' }, theme: 'radiation', effect, disabled: false, onCommit: () => {}, t,
+          stops: STOPS, value: 'low', thumb: { kind: 'block' }, theme: 'radiation', effect, ambient, disabled: false, onCommit: () => {}, t,
         }), { createNodeMock: (element: { type: string }) => (element.type === 'canvas' ? fakeCanvas() : null) })
       })
       return tree
     }
+    // Idle real slider: theme canvas draws one static frame, no rAF scheduled.
     const before = rafCalls
     const none = mount('none')
-    expect(rafCalls - before).toBe(1) // shared loop, theme canvas only
+    expect(rafCalls - before).toBe(0)
     act(() => { none?.unmount() })
-    expect(cancelled).toBeGreaterThanOrEqual(1)
+    // Preview stage (ambient): the theme loop runs.
+    const beforeAmbient = rafCalls
+    const ambientNone = mount('none', true)
+    expect(rafCalls - beforeAmbient).toBe(1)
+    act(() => { ambientNone?.unmount() })
+    expect(cancelled).toBeGreaterThanOrEqual(2)
 
     for (const effect of ['stardust', 'nova', 'aurora'] as const) {
       const beforeFx = rafCalls
       const fx = mount(effect)
-      // Both the track and the overlay canvas are driven by the one shared loop.
-      expect(rafCalls - beforeFx).toBe(1)
+      // Idle real slider: even an explicit effect draws one static frame only.
+      expect(rafCalls - beforeFx).toBe(0)
       act(() => { fx?.unmount() })
     }
+    const beforeAmbientFx = rafCalls
+    const ambientFx = mount('stardust', true)
+    // Preview ambient: track + overlay share the one loop.
+    expect(rafCalls - beforeAmbientFx).toBe(1)
+    act(() => { ambientFx?.unmount() })
 
     const beforeUnknown = rafCalls
     const unknown = mount('bogus' as Parameters<typeof EffortSlider>[0]['effect'])
-    expect(rafCalls - beforeUnknown).toBe(1)
+    expect(rafCalls - beforeUnknown).toBe(0)
     act(() => { unknown?.unmount() })
   })
 })

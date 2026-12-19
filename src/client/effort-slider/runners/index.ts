@@ -75,10 +75,10 @@ export function runnerCss(id: RunnerId): string {
   const keyframes = runnerKeyframes(id)
   const seconds = (ms: number): string => `${ms / 1000}s`
   return [
-    `.dsh-tl-runner-${id} { animation: ${keyframes} ${seconds(RUNNER_LOOP_MS)} steps(${runner.frames}, end) infinite alternate; }`,
+    `.${ZONE_CLASS}[data-motion="live"] .dsh-tl-runner-${id} { animation: ${keyframes} ${seconds(RUNNER_LOOP_MS)} steps(${runner.frames}, end) infinite alternate; }`,
     `@keyframes ${keyframes} { from { background-position-x: 0; } to { background-position-x: -${stripCssW}px; } }`,
     `.${ZONE_CLASS}[data-drag="1"] .dsh-tl-runner-${id} { animation-duration: ${seconds(RUNNER_DRAG_LOOP_MS)}; transition: none; }`,
-    `@media (prefers-reduced-motion: reduce) { .dsh-tl-runner-${id} { animation: none; } }`,
+    `@media (prefers-reduced-motion: reduce) { .${ZONE_CLASS}[data-motion="live"] .dsh-tl-runner-${id} { animation: none; } }`,
   ].join('\n')
 }
 

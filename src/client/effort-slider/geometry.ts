@@ -8,12 +8,12 @@
  */
 import { WHALE_RUN_STRIP } from '../whale-mascot.ts'
 
-/** Editor-row zone height: label row + track + headroom for the standing girl. */
-export const ZONE_H = 74
-/** Track thickness; sits `TRACK_B` px above the zone bottom (above the 14px label row).
+/** Editor-row zone height: two staggered label rows + track + headroom for the standing girl. */
+export const ZONE_H = 88
+/** Track thickness; sits `TRACK_B` px above the zone bottom (above the two 14px label rows).
  * Proportioned like the reference (track ≈ knob height), not a thin wire. */
 export const TRACK_H = 24
-export const TRACK_B = 16
+export const TRACK_B = 30
 /** Horizontal inset keeping the thumb fully visible at both endpoint stops. */
 export const PAD_MASCOT = 18
 export const PAD_KNOB = 14
@@ -25,8 +25,13 @@ export const KNOB = 28
 /** Flare pill sized to OUR track (the reference's 78×46 assumed a 30px track). */
 export const FLARE_W = 60
 export const FLARE_H = 36
-/** Label row height under the track. */
+/** Label row height under the track. Labels alternate between two rows below it. */
 export const LABEL_H = 14
+
+/** Bottom offset of the label at `index`: even stops on the lower row, odd stops on the upper row. */
+export function labelBottom(index: number): number {
+  return index % 2 === 1 ? LABEL_H + 1 : 0
+}
 /** Strip footprint in CSS px (asset is 2x). */
 export const STRIP_CSS_W = (WHALE_RUN_STRIP.frameW * WHALE_RUN_STRIP.frames) / 2
 export const STRIP_CSS_H = WHALE_RUN_STRIP.frameH / 2

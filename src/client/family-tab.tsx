@@ -20,6 +20,7 @@ import { useEffect, useState } from 'react'
 import type { JSX, ReactNode } from 'react'
 import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots'
 import { ThinkingLevelsCard, type ThinkingLevelsCardInjected } from './card.tsx'
+import { SliderAppearanceDrawer } from './slider-appearance-drawer.tsx'
 
 /**
  * Structural mirrors of the ui-slots faces this section consumes (the same
@@ -149,7 +150,12 @@ export function FamilySettingsSection(props: FamilySettingsSectionProps): JSX.El
       </div>
       <div role="tabpanel">
         {active === OWN_TAB_ID
-          ? <ThinkingLevelsCard t={t} scope={scope} piAiScope={piAiScope} ocScope={ocScope} deepseekScope={deepseekScope} compactionScope={compactionScope} />
+          ? (
+            <div style={{ display: 'grid', gap: '12px' }}>
+              <ThinkingLevelsCard t={t} scope={scope} piAiScope={piAiScope} ocScope={ocScope} deepseekScope={deepseekScope} compactionScope={compactionScope} />
+              <SliderAppearanceDrawer scope={scope} t={t} />
+            </div>
+          )
           : renderSlot
             ? renderSlot('dsh-family.tab', {}, { only: active, fallback: null })
             : props.renderContributor?.(active) ?? null}

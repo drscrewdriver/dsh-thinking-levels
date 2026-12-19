@@ -73,6 +73,7 @@ export function SliderPreview({
         value={value}
         theme={theme}
         effect={effect}
+        ambient
         thumb={thumb}
         appearance={appearance}
         disabled={false}

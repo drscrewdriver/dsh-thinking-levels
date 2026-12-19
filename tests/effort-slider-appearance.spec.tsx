@@ -86,10 +86,12 @@ describe('effort-slider/runners: 精灵资产表', () => {
 describe('effort-slider/runners: 动画样式表', () => {
   it('按帧数与条宽生成关键帧、拖动加速与 reduced-motion 冻结', () => {
     const openai = runnerCss('openai')
-    expect(openai).toContain(`.dsh-tl-runner-openai { animation: ${runnerKeyframes('openai')} 0.72s steps(16, end) infinite alternate; }`)
+    // The sprite only steps while motion is live (preview ambient or an active drag); at rest it stays still.
+    expect(openai).toContain(`.dsh-tl-zone[data-motion="live"] .dsh-tl-runner-openai { animation: ${runnerKeyframes('openai')} 0.72s steps(16, end) infinite alternate; }`)
     expect(openai).toContain('@keyframes dsh-tl-runner-openai-cycle { from { background-position-x: 0; } to { background-position-x: -536px; } }')
     expect(openai).toContain('.dsh-tl-zone[data-drag="1"] .dsh-tl-runner-openai { animation-duration: 0.42s; transition: none; }')
-    expect(openai).toContain('@media (prefers-reduced-motion: reduce) { .dsh-tl-runner-openai { animation: none; } }')
+    expect(openai).toContain('@media (prefers-reduced-motion: reduce) { .dsh-tl-zone[data-motion="live"] .dsh-tl-runner-openai { animation: none; } }')
+    expect(openai).not.toContain('\n.dsh-tl-runner-openai { animation:')
     const deepseek = runnerCss('deepseek')
     expect(deepseek).toContain('steps(8, end)')
     expect(deepseek).toContain('background-position-x: -268px;')

@@ -5,7 +5,7 @@
 # @bdd-anchor: RUNNER_DRAG_LOOP_MS
 # @bdd-anchor: runnerStyleId
 # @bdd-anchor: runnerKeyframes
-# @bdd-hash: 41d586bb02e6
+# @bdd-hash: 341e0e0bf6c3
 
 Feature: client/effort-slider/runners/index
   作为本仓维护者

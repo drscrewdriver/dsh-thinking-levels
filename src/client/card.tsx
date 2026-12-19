@@ -26,6 +26,7 @@ import { useCallback, useState, useSyncExternalStore } from 'react'
 import type { CSSProperties, JSX } from 'react'
 import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots'
 import type { SettingsScope } from './scope-face.ts'
+import { setWithRetry } from './settings-write.ts'
 import type { EffortId } from '../thinking-level.ts'
 import type { PricingPolicy } from '../price-catalog.ts'
 import { CONTEXT_WINDOW_PRESETS, formatContextWindow, validateContextWindow } from '../context-window.ts'
@@ -37,9 +38,6 @@ import { mountStarRow } from './star-row-copy.ts'
 import { EffortSyncSection } from './effort-sync-ui.tsx'
 import { SamplingSection, resolveSamplingEntry, samplingOf, type SamplingEntry } from './sampling-ui.tsx'
 import { CompactionPolicySection } from './compaction-policy-ui.tsx'
-import { SliderAppearanceCard } from './appearance-card.tsx'
-import type { SliderAppearanceField } from './appearance-card.tsx'
-import type { SliderEffectId, SliderParticleShapeId, SliderThemeId, SliderThumbId, SliderTicksId } from '../slider-appearance.ts'
 import { suggestedEffortsFor, type SuggestionMiss, type TierSuggestion } from '../model-effort-catalog.ts'
 
 /** One injected face: the plugin's own scope plus the llm-pi-ai namespace scope. */
@@ -376,21 +374,6 @@ function extraInputsOf(section: { extraInputs?: unknown }): Record<string, strin
     if (Array.isArray(value)) out[key] = value.filter((m): m is string => typeof m === 'string')
   }
   return out
-}
-
-/**
- * One settings write with a single self-heal retry. A false return means the
- * host refused the optimistic lock — and the client has ALREADY completed its
- * recover() (a fresh describe folded into the mirror) by the time resolve
- * lands, so an immediate second attempt carries a fresh revision: the machine
- * equivalent of the user's proven "click it twice" workaround.
- */
-async function setWithRetry(scope: SettingsScope<unknown>, field: string, value: unknown): Promise<{ ok: boolean; retried: boolean }> {
-  const ok1 = await scope.set(field, value).catch(() => false)
-  if (ok1) return { ok: true, retried: false }
-  await new Promise((resolve) => setTimeout(resolve, 350))
-  const ok2 = await scope.set(field, value).catch(() => false)
-  return { ok: ok2, retried: true }
 }
 
 /** One flattened capability entry: a provider's model at an array index. */
@@ -1851,21 +1834,11 @@ export function ThinkingLevelsCard({ t, scope, piAiScope, ocScope, deepseekScope
     contextRing: boolean
     defaultPricing: PricingPolicy
     simpleTools: string[]
-    sliderTheme: SliderThemeId
-    sliderEffect: SliderEffectId
-    sliderThumb: SliderThumbId
-    sliderColorStart: string
-    sliderColorMid: string
-    sliderColorMax: string
-    sliderTicks: SliderTicksId
-    sliderModelRing: boolean
-    sliderParticleShape: SliderParticleShapeId
-    sliderParticleSymbol: string
   }>
   // Optimistic overlay for this card's own writes (plan §E): same contract as
   // the capability card's overlay — clear on resolve(true), roll back + banner
   // on resolve(false).
-  const [pendingTl, setPendingTl] = useState<Partial<{ enabled: boolean; level: EffortId; subagentLevel: EffortId | 'inherit'; allowDowngrade: boolean; allowUpgrade: boolean; takeover: boolean; takeoverUi: boolean; contextRing: boolean; defaultPricing: PricingPolicy; simpleTools: string[]; sliderTheme: SliderThemeId; sliderEffect: SliderEffectId; sliderThumb: SliderThumbId; sliderColorStart: string; sliderColorMid: string; sliderColorMax: string; sliderTicks: SliderTicksId; sliderModelRing: boolean; sliderParticleShape: SliderParticleShapeId; sliderParticleSymbol: string }>>({})
+  const [pendingTl, setPendingTl] = useState<Partial<{ enabled: boolean; level: EffortId; subagentLevel: EffortId | 'inherit'; allowDowngrade: boolean; allowUpgrade: boolean; takeover: boolean; takeoverUi: boolean; contextRing: boolean; defaultPricing: PricingPolicy; simpleTools: string[] }>>({})
   const [writeErrorTl, setWriteErrorTl] = useState<string | null>(null)
   // The simple-tool allowlist is edited as free text (comma/space separated) and
   // written back as a deduped string[]; the local text is the source of truth for
@@ -1878,7 +1851,7 @@ export function ThinkingLevelsCard({ t, scope, piAiScope, ocScope, deepseekScope
   const rawSub = (viewValue as { subagentLevel?: unknown }).subagentLevel
   const subagentLevel = SUBAGENT_OPTIONS.includes(rawSub as EffortId | 'inherit') ? rawSub as EffortId | 'inherit' : 'inherit'
   const defaultPricing = PRICING_OPTIONS.includes(viewValue.defaultPricing as PricingPolicy) ? viewValue.defaultPricing as PricingPolicy : 'estimate'
-  const writeTl = (field: 'enabled' | 'level' | 'subagentLevel' | 'allowDowngrade' | 'allowUpgrade' | 'simpleTools' | 'takeover' | 'takeoverUi' | 'contextRing' | 'defaultPricing' | 'sliderTheme' | 'sliderEffect' | 'sliderThumb' | 'sliderColorStart' | 'sliderColorMid' | 'sliderColorMax' | 'sliderTicks' | 'sliderModelRing' | 'sliderParticleShape' | 'sliderParticleSymbol', v: unknown): void => {
+  const writeTl = (field: 'enabled' | 'level' | 'subagentLevel' | 'allowDowngrade' | 'allowUpgrade' | 'simpleTools' | 'takeover' | 'takeoverUi' | 'contextRing' | 'defaultPricing', v: unknown): void => {
     setPendingTl((cur) => ({ ...cur, [field]: v as never }))
     void setWithRetry(scope, field, v).then(({ ok }) => {
       setPendingTl((cur) => {
@@ -1898,31 +1871,6 @@ export function ThinkingLevelsCard({ t, scope, piAiScope, ocScope, deepseekScope
       })
     }
   }
-  /**
-   * Optimistically overlay a whole reset batch, then persist it one field at a
-   * time. Serializing avoids concurrent optimistic-lock conflicts on the same
-   * settings scope (a parallel batch can drop the tail fields).
-   */
-  const writeTlMany = async (entries: readonly { field: SliderAppearanceField; value: unknown }[]): Promise<void> => {
-    setPendingTl((cur) => {
-      const next = { ...cur }
-      for (const entry of entries) next[entry.field] = entry.value as never
-      return next
-    })
-    for (const entry of entries) {
-      const { ok } = await setWithRetry(scope, entry.field, entry.value)
-      setPendingTl((cur) => {
-        const rest = { ...cur }
-        delete rest[entry.field]
-        return rest
-      })
-      if (!ok) {
-        setWriteErrorTl(t('card.writeError'))
-        return
-      }
-    }
-  }
-
   return (
     <div style={{
       border: '1px solid var(--dsw-alias-border-l2, rgba(127,127,127,0.35))',
@@ -2071,7 +2019,6 @@ export function ThinkingLevelsCard({ t, scope, piAiScope, ocScope, deepseekScope
                     />
                   </div>
                   <p style={{ ...hintStyle, margin: '2px 0 10px' }}>{t('card.contextRingHint')}</p>
-                  <SliderAppearanceCard value={viewValue} write={writeTl} writeMany={writeTlMany} readonly={readonly} t={t} />
                   <div style={rowStyle}>
                     <label htmlFor="plugin-config-thinking-levels-downgrade" style={labelStyle}>{t('card.allowDowngrade')}</label>
                     <PillToggle

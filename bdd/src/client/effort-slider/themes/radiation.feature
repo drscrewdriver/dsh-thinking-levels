@@ -4,7 +4,7 @@
 # @bdd-anchor: drawRadiation
 # @bdd-anchor: RadiationTrack
 # @bdd-anchor: RADIATION_THEME
-# @bdd-hash: eb689f0d7e50
+# @bdd-hash: d1a8c277aa43
 
 Feature: client/effort-slider/themes/radiation
   作为本仓维护者

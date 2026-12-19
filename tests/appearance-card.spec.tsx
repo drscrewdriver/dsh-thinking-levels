@@ -7,6 +7,8 @@ import { describe, expect, it } from 'vitest'
 import { createElement } from 'react'
 import { act, create } from 'react-test-renderer'
 import { ThinkingLevelsCard } from '../src/client/card.tsx'
+import { FamilySettingsSection } from '../src/client/family-tab.tsx'
+import { SliderAppearanceDrawer } from '../src/client/slider-appearance-drawer.tsx'
 import { SliderAppearanceCard, APPEARANCE_RESET_FIELDS, PALETTE_RESET_FIELDS } from '../src/client/appearance-card.tsx'
 import type { SliderAppearanceField } from '../src/client/appearance-card.tsx'
 import { SliderPreview, PREVIEW_STOPS } from '../src/client/preview.tsx'
@@ -256,7 +258,7 @@ describe('SliderAppearanceCard: 主题卡 + 恢复默认 + 只读', () => {
   })
 })
 
-describe('ThinkingLevelsCard 接线：特效与滑块选择器', () => {
+describe('SliderAppearanceDrawer 接线：特效与滑块选择器', () => {
   function renderSettings(value: Record<string, unknown>) {
     const writes: Write[] = []
     const tlSnap = { status: 'ready', value, revision: 1, writable: true, base: {}, user: {}, mode: 'host' }
@@ -274,7 +276,7 @@ describe('ThinkingLevelsCard 接线：特效与滑块选择器', () => {
       unset: () => Promise.resolve(true),
     }
     let tree = freshTree()
-    act(() => { tree = makeTree(createElement(ThinkingLevelsCard as never, { t, scope: tlScope, piAiScope } as never)) })
+    act(() => { tree = makeTree(createElement(SliderAppearanceDrawer as never, { t, scope: tlScope, piAiScope } as never)) })
     return { tree, writes, json: tree.toJSON() }
   }
 
@@ -295,7 +297,7 @@ describe('ThinkingLevelsCard 接线：特效与滑块选择器', () => {
   })
 })
 
-describe('ThinkingLevelsCard 接线：滑条外观组', () => {
+describe('SliderAppearanceDrawer 接线：滑条外观组', () => {
   function renderSettings(value: Record<string, unknown>) {
     const writes: Write[] = []
     const tlSnap = { status: 'ready', value, revision: 1, writable: true, base: {}, user: {}, mode: 'host' }
@@ -314,7 +316,7 @@ describe('ThinkingLevelsCard 接线：滑条外观组', () => {
     }
     let tree = freshTree()
     act(() => {
-      tree = makeTree(createElement(ThinkingLevelsCard as never, { t, scope: tlScope, piAiScope } as never))
+      tree = makeTree(createElement(SliderAppearanceDrawer as never, { t, scope: tlScope, piAiScope } as never))
     })
     return { tree, writes, json: tree.toJSON() }
   }
@@ -356,7 +358,7 @@ describe('ThinkingLevelsCard 接线：滑条外观组', () => {
       unset: () => Promise.resolve(true),
     }
     let tree = freshTree()
-    act(() => { tree = makeTree(createElement(ThinkingLevelsCard as never, { t, scope: tlScope, piAiScope } as never)) })
+    act(() => { tree = makeTree(createElement(SliderAppearanceDrawer as never, { t, scope: tlScope, piAiScope } as never)) })
     const json = tree.toJSON() as Node
     const radios = findAll(json, (n) => n.props.role === 'radio')
     expect(radios.length).toBeGreaterThanOrEqual(4)
@@ -536,7 +538,7 @@ describe('SliderAppearanceCard: 配色与刻度组（RS-16）', () => {
 })
 
 
-describe('ThinkingLevelsCard 接线：配色与刻度（RS-16）', () => {
+describe('SliderAppearanceDrawer 接线：配色与刻度（RS-16）', () => {
   function renderSettings(value: Record<string, unknown>) {
     const writes: Write[] = []
     const tlSnap = { status: 'ready', value, revision: 1, writable: true, base: {}, user: {}, mode: 'host' }
@@ -554,7 +556,7 @@ describe('ThinkingLevelsCard 接线：配色与刻度（RS-16）', () => {
       unset: () => Promise.resolve(true),
     }
     let tree = freshTree()
-    act(() => { tree = makeTree(createElement(ThinkingLevelsCard as never, { t, scope: tlScope, piAiScope } as never)) })
+    act(() => { tree = makeTree(createElement(SliderAppearanceDrawer as never, { t, scope: tlScope, piAiScope } as never)) })
     return { tree, writes }
   }
   const byProp = (root: unknown, prop: string, value?: unknown) =>
@@ -618,7 +620,7 @@ describe('SliderAppearanceCard: 批量重置走 writeMany（串行宿主写入�
   })
 })
 
-describe('ThinkingLevelsCard 接线：恢复默认串行写宿主', () => {
+describe('SliderAppearanceDrawer 接线：恢复默认串行写宿主', () => {
   it('恢复默认只先发第一个字段，随微任务逐个串行落定十字段；乐观预览立即复位', async () => {
     const calls: Write[] = []
     const tlValue = { takeoverUi: true, sliderTheme: 'neon', sliderEffect: 'aurora', sliderThumb: 'claude', sliderTicks: 'hidden', sliderModelRing: true, sliderParticleShape: 'custom', sliderParticleSymbol: '★', sliderColorStart: '#123456' }
@@ -632,7 +634,7 @@ describe('ThinkingLevelsCard 接线：恢复默认串行写宿主', () => {
     const piSnap = { status: 'ready', value: { mode: 'host', providers: {} }, revision: 1, writable: true, base: {}, user: {}, mode: 'host' }
     const piAiScope = { getSnapshot: () => piSnap, subscribe: () => () => {}, set: () => Promise.resolve(true), unset: () => Promise.resolve(true) }
     let tree = freshTree()
-    act(() => { tree = makeTree(createElement(ThinkingLevelsCard as never, { t, scope: tlScope, piAiScope } as never)) })
+    act(() => { tree = makeTree(createElement(SliderAppearanceDrawer as never, { t, scope: tlScope, piAiScope } as never)) })
     const reset = findAll(tree.toJSON(), (n) => n.props['data-appearance-reset'] !== undefined)[0]
     act(() => { (reset?.props['onClick'] as () => void)() })
     // Optimistic overlay shows the reset look immediately; only the first host write has been issued.
@@ -645,5 +647,60 @@ describe('ThinkingLevelsCard 接线：恢复默认串行写宿主', () => {
     expect(calls.map((c) => c.field)).toEqual([...APPEARANCE_RESET_FIELDS])
     expect(calls.map((c) => c.value)).toEqual(['radiation', 'none', 'auto', '', '', '', 'lit', false, 'circle', '✦'])
     act(() => { tree.unmount() })
+  })
+})
+
+describe('SliderAppearanceDrawer: 独立可折叠抽屉', () => {
+  function makeScope(value: Record<string, unknown> = {}) {
+    const writes: Write[] = []
+    const snap = { status: 'ready', value, revision: 1, writable: true, base: {}, user: {}, mode: 'host' }
+    const scope = {
+      getSnapshot: () => snap,
+      subscribe: () => () => {},
+      set: (field: string, v: unknown) => { writes.push({ field, value: v }); return Promise.resolve(true) },
+      unset: () => Promise.resolve(true),
+    }
+    return { scope, writes }
+  }
+  const toggleOf = (root: unknown) => findAll(root, (n) => n.props['data-appearance-drawer-toggle'] !== undefined)[0]
+  const cardsOf = (root: unknown) => findAll(root, (n) => n.props['data-appearance-card'] === 'slider')
+
+  it('默认展开：aria-expanded=true 且可见外观卡；点击标题收起后内容消失，再点恢复', () => {
+    const { scope } = makeScope({ sliderTheme: 'neon' })
+    let tree = freshTree()
+    act(() => { tree = makeTree(createElement(SliderAppearanceDrawer as never, { t, scope } as never)) })
+    let json = tree.toJSON() as Node
+    expect(findAll(json, (n) => n.props['data-appearance-drawer'] !== undefined)).toHaveLength(1)
+    expect(toggleOf(json)?.props['aria-expanded']).toBe(true)
+    expect(cardsOf(json)).toHaveLength(1)
+    expect(findAll(json, (n) => n.props.role === 'slider')[0]?.props['data-theme']).toBe('neon')
+    act(() => { (toggleOf(json)?.props['onClick'] as () => void)() })
+    json = tree.toJSON() as Node
+    expect(toggleOf(json)?.props['aria-expanded']).toBe(false)
+    expect(cardsOf(json)).toHaveLength(0)
+    act(() => { (toggleOf(json)?.props['onClick'] as () => void)() })
+    json = tree.toJSON() as Node
+    expect(cardsOf(json)).toHaveLength(1)
+    act(() => { tree.unmount() })
+  })
+
+  it('主卡不再内嵌外观控件；FamilySettingsSection 把外观抽屉作为同级卡片渲染', () => {
+    const { scope } = makeScope({ takeoverUi: true, sliderTheme: 'radiation' })
+    const piSnap = { status: 'ready', value: { mode: 'host', providers: {} }, revision: 1, writable: true, base: {}, user: {}, mode: 'host' }
+    const piAiScope = { getSnapshot: () => piSnap, subscribe: () => () => {}, set: () => Promise.resolve(true), unset: () => Promise.resolve(true) }
+    let mainTree = freshTree()
+    act(() => { mainTree = makeTree(createElement(ThinkingLevelsCard as never, { t, scope, piAiScope } as never)) })
+    const mainJson = mainTree.toJSON() as Node
+    expect(cardsOf(mainJson)).toHaveLength(0)
+    expect(findAll(mainJson, (n) => n.props['data-appearance-drawer'] !== undefined)).toHaveLength(0)
+    act(() => { mainTree.unmount() })
+
+    let familyTree = freshTree()
+    act(() => { familyTree = makeTree(createElement(FamilySettingsSection as never, { t, scope, piAiScope } as never)) })
+    const familyJson = familyTree.toJSON() as Node
+    expect(findAll(familyJson, (n) => n.props['data-appearance-drawer'] !== undefined)).toHaveLength(1)
+    expect(cardsOf(familyJson)).toHaveLength(1)
+    expect(findAll(familyJson, (n) => n.props['data-appearance-drawer-toggle'] !== undefined)).toHaveLength(1)
+    act(() => { familyTree.unmount() })
   })
 })

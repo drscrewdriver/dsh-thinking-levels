@@ -210,7 +210,7 @@ const popStyle: CSSProperties = {
   // Above host chrome (the composer tool rows render z-indexed FABs); capped
   // by the viewport so a narrow chat column can still reach every row.
   zIndex: 1300,
-  width: 'min(320px, calc(100vw - 24px))',
+  width: 'min(360px, calc(100vw - 24px))',
   padding: '8px',
   background: 'var(--dsw-alias-bg-layer-3)',
   color: 'var(--dsw-alias-label-primary)',
@@ -354,6 +354,23 @@ const labelStyle: CSSProperties = {
   flex: '0 0 auto',
   color: 'var(--dsw-alias-label-tertiary)',
   whiteSpace: 'nowrap',
+}
+
+/** The effort editor uses the full popup width: header row + full-width slider below. */
+const effortEditorStyle: CSSProperties = {
+  ...editorRowStyle,
+  flexDirection: 'column',
+  alignItems: 'stretch',
+  gap: '2px',
+  margin: '2px 4px 6px 8px',
+  padding: '6px 6px 4px',
+}
+const effortHeaderStyle: CSSProperties = {
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'space-between',
+  gap: '6px',
+  minHeight: '18px',
 }
 
 const sliderStyle: CSSProperties = {
@@ -943,8 +960,26 @@ export function ModelPanel({
                               </span>
                             )}
                             {isEffortEditing && model.reasoning !== undefined && (
-                              <div style={editorRowStyle} onClick={event => event.stopPropagation()}>
-                                <span style={labelStyle}>{t('input.effort.title')}</span>
+                              <div style={effortEditorStyle} onClick={event => event.stopPropagation()}>
+                                <div style={effortHeaderStyle}>
+                                  <span style={labelStyle}>{t('input.effort.title')}</span>
+                                  {model.reasoning.defaultEffort !== undefined && (
+                                    <button
+                                      type="button"
+                                      disabled={busy}
+                                      aria-label={t('input.effort.reset')}
+                                      title={t('input.effort.reset')}
+                                      style={actionButtonStyle}
+                                      onClick={event => {
+                                        event.stopPropagation()
+                                        const target = model.reasoning?.defaultEffort
+                                        if (target !== undefined) chooseEffort(group.id, model.id, target)
+                                      }}
+                                    >
+                                      ↺
+                                    </button>
+                                  )}
+                                </div>
                                 <EffortSlider
                                   stops={lineStops}
                                   value={lineEffort}
@@ -958,22 +993,6 @@ export function ModelPanel({
                                   onCommit={id => chooseEffort(group.id, model.id, id)}
                                   t={t}
                                 />
-                                {model.reasoning.defaultEffort !== undefined && (
-                                  <button
-                                    type="button"
-                                    disabled={busy}
-                                    aria-label={t('input.effort.reset')}
-                                    title={t('input.effort.reset')}
-                                    style={actionButtonStyle}
-                                    onClick={event => {
-                                      event.stopPropagation()
-                                      const target = model.reasoning?.defaultEffort
-                                      if (target !== undefined) chooseEffort(group.id, model.id, target)
-                                    }}
-                                  >
-                                    ↺
-                                  </button>
-                                )}
                               </div>
                             )}
                             <span

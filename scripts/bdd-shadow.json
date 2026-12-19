@@ -12,9 +12,9 @@
     ".cjs"
   ],
   "expect": {
-    "files": 60,
-    "mirrors": 60,
-    "anchors": 257
+    "files": 62,
+    "mirrors": 62,
+    "anchors": 260
   },
   "mirrors": [
     {
@@ -192,6 +192,14 @@
     {
       "src": "src/client/scope-face.ts",
       "mirror": "bdd/src/client/scope-face.feature"
+    },
+    {
+      "src": "src/client/settings-write.ts",
+      "mirror": "bdd/src/client/settings-write.feature"
+    },
+    {
+      "src": "src/client/slider-appearance-drawer.tsx",
+      "mirror": "bdd/src/client/slider-appearance-drawer.feature"
     },
     {
       "src": "src/client/star-row-copy.ts",

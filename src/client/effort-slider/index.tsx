@@ -24,7 +24,7 @@ import type { CSSProperties, JSX, KeyboardEvent as ReactKeyboardEvent, PointerEv
 import { nearestEffortStopIndex } from '../../thinking-level.ts'
 import {
   GIRL_B, GIRL_CLASS, KNOB, KNOB_CLASS, LABEL_H, PAD_KNOB, PAD_MASCOT, RUN_CLASS,
-  TRACK_B, TRACK_H, ZONE_CLASS, ZONE_H, at,
+  TRACK_B, TRACK_H, ZONE_CLASS, ZONE_H, at, labelBottom,
 } from './geometry.ts'
 import { ensureRunnerStyle, RUNNERS } from './runners/index.ts'
 import type { RunnerSprite } from './runners/index.ts'
@@ -52,6 +52,12 @@ export interface EffortSliderProps {
   theme?: SliderThemeId
   /** Opt-in overlay effect id (default: none — no canvas, no rAF). */
   effect?: SliderEffectId
+  /**
+   * Keep the theme animation running while idle (the settings preview stage).
+   * The real composer slider leaves this off: it draws one static frame at rest
+   * and only animates while the user drags the thumb.
+   */
+  ambient?: boolean
   /** Full appearance snapshot (theme/effect/thumb + opt-in palette facet). */
   appearance?: SliderAppearance
   /** Frozen while a route write is in flight. */
@@ -125,7 +131,7 @@ const labelActiveStyle: CSSProperties = {
  * The effort slider for one model line. Renders `null` for an empty stop list —
  * a thrown render would abdicate the whole model-seat entry.
  */
-export function EffortSlider({ stops, value, thumb, theme: themeId = 'radiation', effect: effectId = 'none', appearance, disabled, onCommit, t }: EffortSliderProps): JSX.Element | null {
+export function EffortSlider({ stops, value, thumb, theme: themeId = 'radiation', effect: effectId = 'none', ambient = false, appearance, disabled, onCommit, t }: EffortSliderProps): JSX.Element | null {
   const [dragPos, setDragPos] = useState<number | null>(null)
   // Mirror for the pointer handlers: React state can lag one native event, which
   // would make a fast down→move→up gesture drop frames (or the release no-op).
@@ -151,6 +157,11 @@ export function EffortSlider({ stops, value, thumb, theme: themeId = 'radiation'
   const appearanceValue = normalizeAppearance(appearance)
   const palette = resolveSliderPalette(theme.palette, appearanceValue)
   const Track = theme.Track
+  const draggingNow = dragPos !== null
+  // Ambient motion is opt-in (the settings preview stage). The real composer
+  // slider stays still at rest — whatever theme/effect is configured — and only
+  // animates while the user drags (or while a triggered nova burst is playing).
+  const motionLive = ambient || draggingNow
 
   useEffect(() => {
     redrawRef.current?.()
@@ -204,10 +215,12 @@ export function EffortSlider({ stops, value, thumb, theme: themeId = 'radiation'
     }
     const loop = (time: number): void => {
       draw(time)
-      frame = window.requestAnimationFrame(loop)
+      const burst = novaRef.current.burstAt
+      const burstAlive = burst !== null && time - burst < NOVA_DURATION_MS
+      if (ambient || draggingNow || burstAlive) frame = window.requestAnimationFrame(loop)
     }
     const redraw = (): void => {
-      if (reducedMotion.matches) draw()
+      draw()
     }
     const resizeObserver = new ResizeObserver(() => {
       for (const layer of layers) resize(layer)
@@ -224,7 +237,9 @@ export function EffortSlider({ stops, value, thumb, theme: themeId = 'radiation'
     draw()
     const themeAnimates = theme.draw !== undefined && theme.animate
     const effectAnimates = effectSpec.draw !== undefined && effectSpec.animate
-    if (!reducedMotion.matches && (themeAnimates || effectAnimates)) frame = window.requestAnimationFrame(loop)
+    const burst = novaRef.current.burstAt
+    const burstPending = burst !== null && performance.now() - burst < NOVA_DURATION_MS
+    if (!reducedMotion.matches && (themeAnimates || effectAnimates) && (motionLive || burstPending)) frame = window.requestAnimationFrame(loop)
     return () => {
       window.cancelAnimationFrame(frame)
       resizeObserver.disconnect()
@@ -232,7 +247,7 @@ export function EffortSlider({ stops, value, thumb, theme: themeId = 'radiation'
       redrawRef.current = null
       effectRedrawRef.current = null
     }
-  }, [theme, effectSpec])
+  }, [theme, effectSpec, ambient, draggingNow, value])
 
   if (stops.length === 0) return null
   ensureThemeStyle(theme)
@@ -352,6 +367,7 @@ export function EffortSlider({ stops, value, thumb, theme: themeId = 'radiation'
       className={ZONE_CLASS}
       data-theme={theme.id}
       data-effect={effectSpec.id}
+      data-motion={motionLive ? 'live' : 'static'}
       data-palette={palette === null ? 'theme' : 'custom'}
       data-ticks={appearanceValue.sliderTicks}
       data-particle-shape={appearanceValue.sliderParticleShape}
@@ -430,7 +446,7 @@ export function EffortSlider({ stops, value, thumb, theme: themeId = 'radiation'
           <div
             key={stop.id}
             data-label-stop={stop.id}
-            style={{ ...labelStyleFor, left: at(fractionOf(index), pad) }}
+            style={{ ...labelStyleFor, bottom: `${labelBottom(index)}px`, left: at(fractionOf(index), pad) }}
           >
             {stop.name}
           </div>
