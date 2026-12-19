@@ -1,5 +1,16 @@
 # Changelog
 
+## 4.17.4-rc.0 (2026-12-19)
+
+**滑条外观三维组合 · RS-3 runner 滑块上线（资产 + auto 匹配 + block 回退）**
+
+- feat(assets): 新增 `tools/effort-runners.py` 与 9 个 16 帧家族 runner 模块（`src/client/effort-slider/runners/*.ts`，67×92/帧 palette PNG，单张 PNG 31,480–39,155 B ≤45 KB）；`deepseek` 复用既有 8 帧 `whale-mascot.ts`。
+- feat(effort-slider): `runners/match.ts` 移植九家族令牌与 provider 映射（`matchModelFamily`）；`thumbs.ts` `resolveThumb`：`auto` 按模型家族匹配、未知→`block`；`block` 强制 28px 圆角方块回退（对 DeepSeek 同样生效）；10 个 runner 均可显式指定（`deepseek-winter` 仅显式）。
+- feat(effort-slider): `EffortSlider` 改 `thumb: ThumbSpec`，根节点新增 `data-thumb`（runner id 或 `block`），runner 节点 `dsh-tl-runner-<id>` 按各自 frames/帧宽生成 `steps(frames)` 关键帧、拖动 0.42s 加速、`prefers-reduced-motion` 冻结；`model-panel` 从 `tlSnapshot` 的 `sliderThumb` 经 `resolveThumb` 下发。
+- 行为变更：`sliderThumb` 默认 `auto`，非 DeepSeek 线由白圆 knob 变为对应家族 runner；可用 `sliderThumb: block` 回退方块滑块；DeepSeek 线默认仍为 8 帧鲸鱼娘 runner。
+- 测试：`tests/effort-slider-match.spec.ts` 15 例、`tests/effort-slider-appearance.spec.tsx` 11 例（资产表/样式表/resolveThumb/10 runner 渲染/block/auto 接入/sliderAppearanceOf）。
+- 验证：typecheck 0、lint 0、vitest 37 文件/591 例全过、bdd:check 52/52、test:shadow 52/52、build 0（`lib/client.js` 978,599 B）、check:version ok。
+- 本 rc 仅发布到 `rc` 标签（正式版通道为 `next`，不动 `latest` 与 `dsh-*` 线标签）。
 ## 4.17.3 (2026-12-19)
 
 **滑条外观三维组合 · RS-2 外观模型 + host 配置（未接线）· 正式版（`next` 通道）**
