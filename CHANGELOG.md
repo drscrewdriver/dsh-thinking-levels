@@ -1,5 +1,14 @@
 # Changelog
 
+## 4.17.7 (2026-12-19)
+
+**滑条外观三维组合 · RS-6 harness 节点光链主题 · 正式版（`next` 通道）**
+
+- 汇总 rc：新增 `src/client/effort-slider/themes/harness.tsx`（`HARNESS_THEME_ID='harness'`）：深海蓝实底轨道（深色 `#061a33` / 浅色 `#0b2548`，`border-radius: 8px`，`backgroundImage: none`），`HarnessTrack` 为每个 stop 渲染一个超椭圆节点（`dsh-tl-harness-node`，`data-node-index`、`data-lit`，数量=stops 数、位置与刻度一致）；`drawHarness` 画节点光链（已过链路发光 + 行进光包 + 节点光晕）与满档甩浪波峰（渐变波峰 + 高亮脊线 + 飞溅光点）；`reducedMotion` 冻结为静态帧。`themes/index.ts` 注册并导出 `HARNESS_THEME/HARNESS_CSS/drawHarness/HarnessTrack`，`sliderTheme: harness` 解析为 harness 而非回退 radiation。
+- 测试：`tests/effort-slider-appearance.spec.tsx` 扩至 19 例（harness 节点数=stops 数、点亮切片、对齐公式、样式作用域与注入一次；`drawHarness` 链路/光包/光晕随档位增长、仅满档画波峰、reduced-motion 冻结）；整套 vitest 37 文件 599 例全过；BDD 镜像 55 个（新增 `bdd/src/client/effort-slider/themes/harness.feature`）。
+- farm 冒烟（rc.0 tgz，`takeoverUi: true, sliderTheme: harness`）：`data-theme=harness`、5 节点=5 stops（Auto/Off/Low/High/Max）、点亮数 3→5、满档 `data-top=1`/`aria-valuetext=Max`、canvas 非透明像素 1274→2890（波峰可见）、样式表 `dsh-thinking-levels-effort-slider-harness` 1659 字符、无 radiation flare/fill、无 `[data-effect-layer]`、console 空；截图 `rs6-harness-*.png`。
+- 验证：typecheck 0、lint 0、vitest 37 文件 599 例、bdd:check 55/55、test:shadow 55、build 0、check:version ok（4.17.7）。
+- 按 `next` 通道发布：`next`=4.17.7，`latest` 保持 4.17.1，`rc`=4.17.7-rc.0，`dsh-*` 线标签不随之移动，GitHub Release 不设 Latest 徽标。
 ## 4.17.7-rc.0 (2026-12-19)
 
 **滑条外观三维组合 · RS-6 harness 节点光链主题（rc 预发布，`rc` 通道）**
