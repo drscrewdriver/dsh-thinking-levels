@@ -1,5 +1,13 @@
 # Changelog
 
+## 4.17.13-rc.0 (2026-12-19)
+
+**滑条外观三维组合 · RS-12 文档与三轴全矩阵说明（rc 预发布，`rc` 通道）**
+
+- docs(appearance): `README.md` + `README.zh.md` 新增「滑条外观 / Slider appearance（4.17.2–4.17.12）」节：4 主题、4 特效（含无特效）、自动匹配 9 家族 10 runner、方块滑块回退、预览舞台与恢复默认、设置卡与只读、默认值；附两张 farm 实测截图 `assets/slider-appearance.png`、`assets/slider-appearance-default.png`；资产致谢 HanaAyane/dsh-reasoning-effort（MIT）。
+- 清理并发事故留下的重复 `## 4.17.12` CHANGELOG 节，保留一份完整正式版记录。
+- 本 rc 仅发布到 npm `rc` 标签；正式版随后发布到 `next`，`latest` 保持 4.17.1。
+
 ## 4.17.12 (2026-12-19)
 
 **滑条外观三维组合 · RS-11 设置卡特效/滑块选择器 + 恢复默认 · 正式版（`next` 通道）**
