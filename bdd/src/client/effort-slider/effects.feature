@@ -5,7 +5,7 @@
 # @bdd-anchor: stardustTint
 # @bdd-anchor: drawStardust
 # @bdd-anchor: drawNova
-# @bdd-hash: 287ebd97e7f4
+# @bdd-hash: 17748f321f7b
 
 Feature: client/effort-slider/effects
   作为本仓维护者

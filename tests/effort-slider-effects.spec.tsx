@@ -10,7 +10,7 @@ import { createElement } from 'react'
 import { act, create } from 'react-test-renderer'
 import { EffortSlider } from '../src/client/effort-slider/index.tsx'
 import {
-  drawNova, drawStardust, EFFECTS, EFFECT_CANVAS_STYLE, NONE_EFFECT, NOVA_DURATION_MS, resolveEffect, stardustTint,
+  drawAurora, drawNova, drawStardust, EFFECTS, EFFECT_CANVAS_STYLE, NONE_EFFECT, NOVA_DURATION_MS, resolveEffect, stardustTint,
 } from '../src/client/effort-slider/effects.ts'
 import type { EffectDrawState } from '../src/client/effort-slider/effects.ts'
 
@@ -54,7 +54,7 @@ function renderSlider(effect?: Parameters<typeof EffortSlider>[0]['effect'], the
 }
 
 describe('effort-slider/effects: 注册表与宿主接线', () => {
-  it('none、stardust 与 nova 注册正确，未知/未落地的特效回退为无特效', () => {
+  it('none、stardust、nova 与 aurora 全部注册，未知特效回退为无特效', () => {
     expect(EFFECTS.none).toBe(NONE_EFFECT)
     expect(NONE_EFFECT).toMatchObject({ id: 'none', animate: false })
     expect(NONE_EFFECT.draw).toBeUndefined()
@@ -67,8 +67,12 @@ describe('effort-slider/effects: 注册表与宿主接线', () => {
     expect(NOVA_DURATION_MS).toBe(900)
     expect(resolveEffect('none')).toBe(NONE_EFFECT)
     expect(resolveEffect('stardust')).toBe(EFFECTS.stardust)
+    expect(EFFECTS.aurora.id).toBe('aurora')
+    expect(EFFECTS.aurora.animate).toBe(true)
+    expect(EFFECTS.aurora.draw).toBe(drawAurora)
+    expect(Object.keys(EFFECTS)).toEqual(['none', 'stardust', 'nova', 'aurora'])
     expect(resolveEffect('nova')).toBe(EFFECTS.nova)
-    expect(resolveEffect('aurora')).toBe(NONE_EFFECT)
+    expect(resolveEffect('aurora')).toBe(EFFECTS.aurora)
     expect(resolveEffect('bogus')).toBe(NONE_EFFECT)
     expect(EFFECT_CANVAS_STYLE).toMatchObject({ position: 'absolute', pointerEvents: 'none', mixBlendMode: 'screen' })
   })
@@ -100,7 +104,12 @@ describe('effort-slider/effects: 注册表与宿主接线', () => {
     expect(novaLayer[0]?.props['data-effect-layer']).toBe('nova')
     act(() => { nova.tree?.unmount() })
 
-    const unknown = renderSlider('aurora', 'mosaic')
+    const aurora = renderSlider('aurora', 'mosaic')
+    expect(aurora.json.props['data-effect']).toBe('aurora')
+    expect(findAll(aurora.json, (n) => n.props['data-effect-layer'] === 'aurora')).toHaveLength(1)
+    act(() => { aurora.tree?.unmount() })
+
+    const unknown = renderSlider('bogus' as Parameters<typeof EffortSlider>[0]['effect'], 'mosaic')
     expect(unknown.json.props['data-effect']).toBe('none')
     expect(findAll(unknown.json, (n) => n.props['data-effect-layer'] !== undefined)).toHaveLength(0)
     act(() => { unknown.tree?.unmount() })
@@ -290,7 +299,7 @@ describe('effort-slider/effects: stardust 绘制', () => {
 })
 
 describe('effort-slider/effects: 挂载循环', () => {
-  it('stardust/nova 多起一条 rAF；none 与未注册特效不建 canvas 也不调度 rAF；卸载取消', () => {
+  it('主题与特效共用一条 rAF：四种特效挂载都只调度一次；非法特效不建 canvas；卸载取消', () => {
     let rafCalls = 0
     let cancelled = 0
     let nextId = 1
@@ -324,22 +333,20 @@ describe('effort-slider/effects: 挂载循环', () => {
     }
     const before = rafCalls
     const none = mount('none')
-    expect(rafCalls - before).toBe(1) // theme loop only
+    expect(rafCalls - before).toBe(1) // shared loop, theme canvas only
     act(() => { none?.unmount() })
     expect(cancelled).toBeGreaterThanOrEqual(1)
 
-    const beforeStar = rafCalls
-    const star = mount('stardust')
-    expect(rafCalls - beforeStar).toBe(2) // theme loop + effect loop
-    act(() => { star?.unmount() })
-
-    const beforeNova = rafCalls
-    const nova = mount('nova')
-    expect(rafCalls - beforeNova).toBe(2)
-    act(() => { nova?.unmount() })
+    for (const effect of ['stardust', 'nova', 'aurora'] as const) {
+      const beforeFx = rafCalls
+      const fx = mount(effect)
+      // Both the track and the overlay canvas are driven by the one shared loop.
+      expect(rafCalls - beforeFx).toBe(1)
+      act(() => { fx?.unmount() })
+    }
 
     const beforeUnknown = rafCalls
-    const unknown = mount('aurora')
+    const unknown = mount('bogus' as Parameters<typeof EffortSlider>[0]['effect'])
     expect(rafCalls - beforeUnknown).toBe(1)
     act(() => { unknown?.unmount() })
   })
@@ -561,3 +568,89 @@ describe('effort-slider/effects: nova 触发守卫（非顶→顶）', () => {
   })
 })
 
+function paintAurora(opts: {
+  time: number
+  burstAt?: number | null
+  reducedMotion?: boolean
+  index?: number
+  count?: number
+  top?: boolean
+}) {
+  const { ctx, rec } = makeContext()
+  const count = opts.count ?? 3
+  const index = opts.index ?? count - 1
+  const state: EffectDrawState = {
+    fraction: count <= 1 ? 0 : index / (count - 1),
+    index,
+    count,
+    top: opts.top ?? index === count - 1,
+    dragging: false,
+    reducedMotion: opts.reducedMotion ?? false,
+    novaBurstAt: opts.burstAt ?? null,
+  }
+  drawAurora(ctx, 168, 62, opts.time, state)
+  return rec
+}
+
+describe('effort-slider/effects: aurora = stardust + nova 合成层', () => {
+  it('注册为独立特效；渲染带 data-effect=aurora 与唯一 [data-effect-layer=aurora]', () => {
+    const { tree, json } = renderSlider('aurora', 'harness')
+    expect(json.props['data-effect']).toBe('aurora')
+    expect(json.props['data-theme']).toBe('harness')
+    expect(json.props.role).toBe('slider')
+    const layers = findAll(json, (n) => n.props['data-effect-layer'] !== undefined)
+    expect(layers).toHaveLength(1)
+    expect(layers[0]?.props['data-effect-layer']).toBe('aurora')
+    act(() => { tree?.unmount() })
+  })
+
+  it('无星爆时只画常驻星尘：输出与 drawStardust 完全一致', () => {
+    const idle = paintAurora({ time: 1200, burstAt: null })
+    const { ctx, rec: star } = makeContext()
+    const state: EffectDrawState = { fraction: 1, index: 2, count: 3, top: true, dragging: false, reducedMotion: false, novaBurstAt: null }
+    drawStardust(ctx, 168, 62, 1200, state)
+    expect(idle.cleared).toEqual([[0, 0, 168, 62]])
+    expect(idle.fills).toEqual(star.fills)
+    expect(idle.strokes).toHaveLength(0)
+    expect(idle.gradients.map((g) => g.stops)).toEqual(star.gradients.map((g) => g.stops))
+  })
+
+  it('星爆窗口内叠加而不清掉星尘：丝带/四角星/星核与冲击波/星迁/光刃同时存在', () => {
+    const aurora = paintAurora({ time: 1100, burstAt: 1000 })
+    const idle = paintAurora({ time: 1100, burstAt: null })
+    const { ctx, rec: nova } = makeContext()
+    drawNova(ctx, 168, 62, 1100, { fraction: 1, index: 2, count: 3, top: true, dragging: false, reducedMotion: false, novaBurstAt: 1000 })
+    // Only one clear per frame, even though both layers compose on the same buffer.
+    expect(aurora.cleared).toEqual([[0, 0, 168, 62]])
+    // The ambient stardust frames survive untouched underneath the burst.
+    expect(aurora.fills.slice(0, idle.fills.length)).toEqual(idle.fills)
+    expect(aurora.fills.slice(idle.fills.length)).toEqual(nova.fills)
+    expect(aurora.fills).toHaveLength(idle.fills.length + nova.fills.length)
+    // Ambient linear-gradient ribbon + core radial, plus nova's flash radial.
+    expect(aurora.fills.some((f) => f.style === '[linear]')).toBe(true)
+    expect(aurora.fills.filter((f) => f.style === '[radial]')).toHaveLength(2)
+    expect(aurora.gradients.filter((g) => g.label === 'radial')).toHaveLength(2)
+    expect(aurora.gradients.filter((g) => g.label === 'linear')).toHaveLength(1)
+    // Nova's two shockwave rings + three light blades are stroked over the dust.
+    expect(aurora.strokes).toHaveLength(5)
+    expect(aurora.strokes.filter((s) => s.arcs.length > 0)).toHaveLength(2)
+    expect(aurora.strokes.filter((s) => s.lines.length >= 4)).toHaveLength(3)
+    expect(aurora.fills.filter((f) => f.style.startsWith('rgba(255, 244, 214'))).toHaveLength(16)
+  })
+
+  it('星爆结束或 reducedMotion 时只剩静态星尘：无星爆描边、无第二径向渐变', () => {
+    const finished = paintAurora({ time: 1000 + NOVA_DURATION_MS + 1, burstAt: 1000 })
+    expect(finished.strokes).toHaveLength(0)
+    expect(finished.gradients.filter((g) => g.label === 'radial')).toHaveLength(1)
+    expect(finished.fills.some((f) => f.style === '[linear]')).toBe(true)
+    expect(finished.fills.filter((f) => f.style.startsWith('rgba(255, 244, 214'))).toHaveLength(0)
+
+    const frozen = paintAurora({ time: 1080, burstAt: 1000, reducedMotion: true })
+    const { ctx, rec: star } = makeContext()
+    drawStardust(ctx, 168, 62, 1080, { fraction: 1, index: 2, count: 3, top: true, dragging: false, reducedMotion: true, novaBurstAt: 1000 })
+    expect(frozen.strokes).toHaveLength(0)
+    expect(frozen.fills).toEqual(star.fills)
+    const frozenAgain = paintAurora({ time: 9876, burstAt: 1000, reducedMotion: true })
+    expect(frozenAgain.fills).toEqual(frozen.fills)
+  })
+})

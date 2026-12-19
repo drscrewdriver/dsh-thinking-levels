@@ -152,33 +152,49 @@ export function EffortSlider({ stops, value, thumb, theme: themeId = 'radiation'
   })
 
   /**
-   * The track canvas loop: dpr-aware resize, theme-following redraws, one rAF
-   * frame per tick — or static single frames when the user prefers reduced
-   * motion. Everything dies with the effect (the editor row unmount). Mounted
-   * before the empty-stops early return: hooks must run unconditionally (with
-   * no stops the canvas never renders and the effect no-ops).
+   * The single shared animation loop: it drives the track canvas and, when
+   * active, the overlay effect canvas with one rAF per tick (or static single
+   * frames under reduced motion). dpr-aware sizes are recomputed on resize;
+   * theme changes redraw. Everything dies with the effect (the editor row
+   * unmount). Mounted before the empty-stops early return: hooks must run
+   * unconditionally (with no stops the canvases never render).
    */
   useEffect(() => {
-    const canvas = canvasRef.current
-    const drawFrame = theme.draw
-    if (canvas === null || drawFrame === undefined) return
-    const context = canvas.getContext('2d')
-    if (context === null) return
+    type Layer = {
+      canvas: HTMLCanvasElement
+      context: CanvasRenderingContext2D
+      draw: NonNullable<typeof theme.draw>
+      width: number
+      height: number
+    }
+    const layers: Layer[] = []
+    const themeCanvas = canvasRef.current
+    if (themeCanvas !== null && theme.draw !== undefined) {
+      const context = themeCanvas.getContext('2d')
+      if (context !== null) layers.push({ canvas: themeCanvas, context, draw: theme.draw, width: 1, height: 1 })
+    }
+    const effectCanvas = effectCanvasRef.current
+    if (effectCanvas !== null && effectSpec.draw !== undefined) {
+      const context = effectCanvas.getContext('2d')
+      if (context !== null) layers.push({ canvas: effectCanvas, context, draw: effectSpec.draw, width: 1, height: 1 })
+    }
+    if (layers.length === 0) return
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
-    let width = 1
-    let height = 1
     let frame = 0
-    const resize = (): void => {
-      const bounds = canvas.getBoundingClientRect()
+    const resize = (layer: Layer): void => {
+      const bounds = layer.canvas.getBoundingClientRect()
       const ratio = Math.min(window.devicePixelRatio || 1, 2)
-      width = Math.max(1, bounds.width)
-      height = Math.max(1, bounds.height)
-      canvas.width = Math.max(1, Math.round(width * ratio))
-      canvas.height = Math.max(1, Math.round(height * ratio))
-      context.setTransform(ratio, 0, 0, ratio, 0, 0)
+      layer.width = Math.max(1, bounds.width)
+      layer.height = Math.max(1, bounds.height)
+      layer.canvas.width = Math.max(1, Math.round(layer.width * ratio))
+      layer.canvas.height = Math.max(1, Math.round(layer.height * ratio))
+      layer.context.setTransform(ratio, 0, 0, ratio, 0, 0)
+    }
+    const drawLayer = (layer: Layer, time: number): void => {
+      layer.draw(layer.context, layer.width, layer.height, time, { ...fxRef.current, reducedMotion: reducedMotion.matches })
     }
     const draw = (time = performance.now()): void => {
-      drawFrame(context, width, height, time, { ...fxRef.current, reducedMotion: reducedMotion.matches })
+      for (const layer of layers) drawLayer(layer, time)
     }
     const loop = (time: number): void => {
       draw(time)
@@ -188,77 +204,29 @@ export function EffortSlider({ stops, value, thumb, theme: themeId = 'radiation'
       if (reducedMotion.matches) draw()
     }
     const resizeObserver = new ResizeObserver(() => {
-      resize()
+      for (const layer of layers) resize(layer)
       draw()
     })
     const themeObserver = new MutationObserver(() => draw())
-    resizeObserver.observe(canvas)
+    for (const layer of layers) {
+      resizeObserver.observe(layer.canvas)
+      resize(layer)
+    }
     themeObserver.observe(document.body, { attributes: true, attributeFilter: ['data-ds-dark-theme'] })
     redrawRef.current = redraw
-    resize()
+    effectRedrawRef.current = redraw
     draw()
-    if (!reducedMotion.matches && theme.animate) frame = window.requestAnimationFrame(loop)
+    const themeAnimates = theme.draw !== undefined && theme.animate
+    const effectAnimates = effectSpec.draw !== undefined && effectSpec.animate
+    if (!reducedMotion.matches && (themeAnimates || effectAnimates)) frame = window.requestAnimationFrame(loop)
     return () => {
       window.cancelAnimationFrame(frame)
       resizeObserver.disconnect()
       themeObserver.disconnect()
       redrawRef.current = null
-    }
-  }, [theme])
-
-  /**
-   * Overlay FX loop: only mounts when the resolved effect has a painter
-   * (`none` and unknown ids never render a canvas, so no rAF is scheduled).
-   * Mirrors the theme loop: dpr-aware resize, theme-following redraws, one
-   * rAF per tick — or static single frames under reduced motion.
-   */
-  useEffect(() => {
-    const canvas = effectCanvasRef.current
-    const drawFrame = effectSpec.draw
-    if (canvas === null || drawFrame === undefined) return
-    const context = canvas.getContext('2d')
-    if (context === null) return
-    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
-    let width = 1
-    let height = 1
-    let frame = 0
-    const resize = (): void => {
-      const bounds = canvas.getBoundingClientRect()
-      const ratio = Math.min(window.devicePixelRatio || 1, 2)
-      width = Math.max(1, bounds.width)
-      height = Math.max(1, bounds.height)
-      canvas.width = Math.max(1, Math.round(width * ratio))
-      canvas.height = Math.max(1, Math.round(height * ratio))
-      context.setTransform(ratio, 0, 0, ratio, 0, 0)
-    }
-    const draw = (time = performance.now()): void => {
-      drawFrame(context, width, height, time, { ...fxRef.current, reducedMotion: reducedMotion.matches })
-    }
-    const loop = (time: number): void => {
-      draw(time)
-      frame = window.requestAnimationFrame(loop)
-    }
-    const redraw = (): void => {
-      if (reducedMotion.matches) draw()
-    }
-    const resizeObserver = new ResizeObserver(() => {
-      resize()
-      draw()
-    })
-    const themeObserver = new MutationObserver(() => draw())
-    resizeObserver.observe(canvas)
-    themeObserver.observe(document.body, { attributes: true, attributeFilter: ['data-ds-dark-theme'] })
-    effectRedrawRef.current = redraw
-    resize()
-    draw()
-    if (!reducedMotion.matches && effectSpec.animate) frame = window.requestAnimationFrame(loop)
-    return () => {
-      window.cancelAnimationFrame(frame)
-      resizeObserver.disconnect()
-      themeObserver.disconnect()
       effectRedrawRef.current = null
     }
-  }, [effectSpec])
+  }, [theme, effectSpec])
 
   if (stops.length === 0) return null
   ensureThemeStyle(theme)

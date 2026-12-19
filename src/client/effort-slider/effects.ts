@@ -83,15 +83,14 @@ function fourPointStar(context: CanvasRenderingContext2D, x: number, y: number, 
   context.closePath()
 }
 
-/** Paint one ambient stardust frame into the overlay canvas. */
-export function drawStardust(
+/** Ambient stardust pixels; the caller owns clearing the canvas. */
+function paintStardust(
   context: CanvasRenderingContext2D,
   width: number,
   height: number,
   time: number,
   state: EffectDrawState,
 ): void {
-  context.clearRect(0, 0, width, height)
   if (!(width > 0) || !(height > 0)) return
   const level = state.count <= 1 ? 0 : clamp01(state.index / (state.count - 1))
   const tint = stardustTint(level)
@@ -173,13 +172,8 @@ export function drawStardust(
   context.fill()
 }
 
-/**
- * One-shot `nova` burst painted at the strongest stop: expanding shockwave
- * rings, a bright core flash, stars migrating into the core and three light
- * blades fanning out. Nothing is drawn until the host arms a burst on a
- * non-top → top transition (`novaBurstAt`); reduced motion never plays it.
- */
-export function drawNova(
+/** Paint one ambient stardust frame into the overlay canvas. */
+export function drawStardust(
   context: CanvasRenderingContext2D,
   width: number,
   height: number,
@@ -187,6 +181,22 @@ export function drawNova(
   state: EffectDrawState,
 ): void {
   context.clearRect(0, 0, width, height)
+  paintStardust(context, width, height, time, state)
+}
+
+/**
+ * One-shot `nova` burst painted at the strongest stop: expanding shockwave
+ * rings, a bright core flash, stars migrating into the core and three light
+ * blades fanning out. Nothing is drawn until the host arms a burst on a
+ * non-top → top transition (`novaBurstAt`); reduced motion never plays it.
+ */
+function paintNova(
+  context: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  time: number,
+  state: EffectDrawState,
+): void {
   if (!(width > 0) || !(height > 0)) return
   if (state.reducedMotion) return
   const startedAt = state.novaBurstAt
@@ -258,11 +268,46 @@ export function drawNova(
   }
 }
 
-/** Registered FX layers. A later ladder step fills `aurora`. */
-export const EFFECTS: Partial<Record<SliderEffectId, EffectSpec>> & { none: EffectSpec; stardust: EffectSpec; nova: EffectSpec } = {
+/**
+ * Paint the one-shot nova burst into a cleared overlay canvas. Idle, reduced
+ * motion and out-of-window frames stay blank.
+ */
+export function drawNova(
+  context: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  time: number,
+  state: EffectDrawState,
+): void {
+  context.clearRect(0, 0, width, height)
+  paintNova(context, width, height, time, state)
+}
+
+/**
+ * `aurora` — the composition of both layers on one canvas: ambient stardust
+ * always paints (its static frame under reduced motion), then the one-shot
+ * nova burst overlays while its trigger window is active. Because the two
+ * painters share the buffer, stardust is never cleared away by nova.
+ */
+export function drawAurora(
+  context: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  time: number,
+  state: EffectDrawState,
+): void {
+  context.clearRect(0, 0, width, height)
+  if (!(width > 0) || !(height > 0)) return
+  paintStardust(context, width, height, time, state)
+  paintNova(context, width, height, time, state)
+}
+
+/** Registered FX layers (default first, all four effects present). */
+export const EFFECTS: Record<SliderEffectId, EffectSpec> = {
   none: { id: 'none', animate: false },
   stardust: { id: 'stardust', animate: true, draw: drawStardust },
   nova: { id: 'nova', animate: true, draw: drawNova },
+  aurora: { id: 'aurora', animate: true, draw: drawAurora },
 }
 
 /** The inert default layer: no painter, no canvas, no rAF. */
