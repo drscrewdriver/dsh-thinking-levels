@@ -10,7 +10,7 @@ import { RUNNERS, ensureRunnerStyle, runnerCss, runnerKeyframes, runnerStyleId }
 import { resolveThumb } from '../src/client/effort-slider/thumbs.ts'
 import { sliderAppearanceOf } from '../src/client/effort-slider/appearance.ts'
 import { WHALE_RUN_STRIP, WHALE_RUN_STRIP_SRC } from '../src/client/whale-mascot.ts'
-import { DEFAULT_APPEARANCE, RUNNER_IDS, SLIDER_THUMBS, type RunnerId } from '../src/slider-appearance.ts'
+import { DEFAULT_APPEARANCE, RUNNER_IDS, SLIDER_EFFECTS, SLIDER_THUMBS, type RunnerId } from '../src/slider-appearance.ts'
 import { THEMES, resolveTheme } from '../src/client/effort-slider/themes/index.ts'
 import { drawMosaic, MOSAIC_THEME, MOSAIC_THEME_ID } from '../src/client/effort-slider/themes/mosaic.tsx'
 import { drawNeon, NEON_CSS, NEON_THEME, NEON_THEME_ID } from '../src/client/effort-slider/themes/neon.tsx'
@@ -428,5 +428,64 @@ describe('effort-slider/themes: harness 节点光链主题', () => {
     const single = paint(0, false, 0, true, 1)
     expect(single.coreLinks).toHaveLength(0)
     expect(single.haloes).toHaveLength(1)
+  })
+})
+
+describe('effort-slider/appearance: 192 组合全矩阵（4 主题 × 4 特效 × 12 滑块）', () => {
+  it('三轴常量乘积为 192；每个组合都渲染成功并保持 role/aria、特效层与滑块不变量', () => {
+    expect(SLIDER_THEMES).toHaveLength(4)
+    expect(SLIDER_EFFECTS).toHaveLength(4)
+    expect(SLIDER_THUMBS).toHaveLength(12)
+    expect(SLIDER_THEMES.length * SLIDER_EFFECTS.length * SLIDER_THUMBS.length).toBe(192)
+    const seen = new Set<string>()
+    for (const theme of SLIDER_THEMES) {
+      for (const effect of SLIDER_EFFECTS) {
+        for (const thumbId of SLIDER_THUMBS) {
+          const key = `${theme}|${effect}|${thumbId}`
+          seen.add(key)
+          const thumb = resolveThumb(thumbId, {
+            provider: 'deepseek', modelId: 'deepseek-v4.1-flash', modelName: 'DeepSeek-V4.1-Flash',
+          })
+          let tree: ReturnType<typeof create> | undefined
+          act(() => {
+            tree = create(createElement(EffortSlider, {
+              stops: STOPS, value: 'low', thumb, theme, effect, disabled: false, onCommit: () => {}, t,
+            }))
+          })
+          const json = tree?.toJSON() as unknown as JsonNode
+          // One slider with stable stop semantics for every combination.
+          expect(json.props.role, key).toBe('slider')
+          expect(json.props['aria-valuemin'], key).toBe(0)
+          expect(json.props['aria-valuemax'], key).toBe(2)
+          expect(json.props['aria-valuenow'], key).toBe(1)
+          expect(json.props['aria-valuetext'], key).toBe('Low')
+          expect(json.props['data-theme'], key).toBe(theme)
+          expect(json.props['data-effect'], key).toBe(effect)
+          const expectedThumb = thumbId === 'auto' ? 'deepseek' : thumbId
+          expect(json.props['data-thumb'], key).toBe(expectedThumb)
+          // Effect layer exists exactly for the three real effects; none never mounts it.
+          const layers = findAll(json, (n) => n.props['data-effect-layer'] !== undefined)
+          if (effect === 'none') {
+            expect(layers, key).toHaveLength(0)
+          } else {
+            expect(layers, key).toHaveLength(1)
+            expect(layers[0]?.type, key).toBe('canvas')
+            expect(layers[0]?.props['data-effect-layer'], key).toBe(effect)
+          }
+          // Thumb axis: block renders the plain knob and no runner; runners render their strip.
+          const girls = findAll(json, (n) => typeof n.props.className === 'string' && n.props.className.includes('dsh-tl-girl'))
+          if (thumbId === 'block') {
+            expect(girls, key).toHaveLength(0)
+            expect(findAll(json, (n) => n.props.className === 'dsh-tl-knob'), key).toHaveLength(1)
+          } else {
+            expect(girls, key).toHaveLength(1)
+            expect(String(girls[0]?.props.className), key).toContain(`dsh-tl-runner-${expectedThumb}`)
+            expect(findAll(json, (n) => n.props.className === 'dsh-tl-knob'), key).toHaveLength(0)
+          }
+          act(() => { tree?.unmount() })
+        }
+      }
+    }
+    expect(seen.size).toBe(192)
   })
 })
