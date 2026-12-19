@@ -110,31 +110,50 @@ Interaction follows the approved dsh-reasoning-effort visual baseline: the thumb
 
 DeepSeek lines (the official route, or any gateway model whose id/name says deepseek) run the **whale-girl runner** as the thumb: an 8-frame side-run strip, ping-pong looped (720 ms per direction at rest, 420 ms while dragging), frozen under `prefers-reduced-motion`. Every other model gets the plain knob.
 
-## Slider appearance (4.17.2–4.17.13)
+## Slider appearance (4.17.2–4.17.18)
 
-Three orthogonal appearance axes — any combination is legal (4 themes × 4 effects × 12 thumbs = 192), and the default combination keeps the DeepSeek look of 4.17.1: `radiation` + `none` + `auto`. All three live in config (`sliderTheme` / `sliderEffect` / `sliderThumb`, volatile — hot-applied) and are edited in the 「思考档位」 settings card on the plugin detail page, whose live preview applies a pick immediately with no page refresh.
+Three orthogonal appearance axes — any combination is legal (4 themes × 4 effects × 12 thumbs = 192) — plus an optional recolouring layer added in 4.17.14–4.17.18: a three-stop level palette, tick-state styling, a model-button colour ring, particle silhouettes and a one-click palette reset. The default combination keeps the DeepSeek look of 4.17.1: `radiation` + `none` + `auto` with every palette field empty and the neutral tick/ring/shape defaults. All fields live in config (volatile — hot-applied) and are edited in the 「思考档位」 settings card on the plugin detail page, whose live preview applies a pick immediately with no page refresh.
 
 ```yaml
 config:
   sliderTheme: radiation   # radiation | mosaic | neon | harness
   sliderEffect: none       # none | stardust | nova | aurora
   sliderThumb: auto        # auto | block | deepseek | deepseek-winter | openai | claude | gemini | grok | kimi | glm | qwen | minimax
+  sliderColorStart: ''     # '' = follow the theme, or #rrggbb
+  sliderColorMid: ''       # '' = follow the theme, or #rrggbb
+  sliderColorMax: ''       # '' = follow the theme, or #rrggbb
+  sliderTicks: lit         # lit | same | hidden
+  sliderModelRing: false   # true paints a palette-coloured ring on the model trigger
+  sliderParticleShape: circle  # circle | diamond | star4 | custom
+  sliderParticleSymbol: '✦'    # single non-blank glyph used when shape = custom
 ```
 
-Defaults are `radiation` + `none` + `auto`; the schema rejects an unknown enum value, and a missing or unknown value in an old snapshot falls back to that axis's default.
+Defaults are `radiation` + `none` + `auto`, empty palette fields (`''`), `lit`, `false`, `circle` and `'✦'`; the schema rejects an unknown enum value, a malformed hex colour or a non-boolean ring flag, and a missing or unknown value in an old snapshot falls back to that field's default.
 
 - **Track theme** (`sliderTheme`): `radiation` (the original, pixel-identical), `mosaic` (particle wall, lit cells + laser dots), `neon` (flat capsule with a full-stop soft erase), `harness` (node light chain with a full-stop wave). A theme only swaps the track drawing; stop count/order and commit semantics never change.
 - **Effect** (`sliderEffect`): `none` (no effect layer, no extra rAF), `stardust` (ambient stardust), `nova` (one burst on a non-top → top transition only; opening at the top stays inert), `aurora` (ambient stardust plus the one-shot top burst). Theme and effect share one rAF loop; `prefers-reduced-motion: reduce` draws a single static frame.
 - **Thumb** (`sliderThumb`): `auto` matches the model family (nine family runners — deepseek / openai / claude / gemini / grok / kimi / glm / qwen / minimax — with provider aliases honoured, e.g. `anthropic`→claude, `z.ai`→glm, `dashscope`→qwen, `minimax-cn`→minimax; unknown models fall back to the block thumb), `block` forces the plain geometric block for every model line (and is that fallback), or pin one of the ten runners explicitly (`deepseek-winter` is reachable only this way). DeepSeek's default runner is still the 8-frame whale-girl strip; the other runners are 16-frame strips, each inlined data URL ≤ 45 KB. Non-DeepSeek lines that used to show the plain white circular knob now get their family runner under `auto`; `block` is the fallback (and can be pinned for any line).
-- **Preview stage**: the group's live stage uses fixed sample stops `Off / Low / High / Max` (initial `High`); dragging only moves the local preview value and **never** writes host config; *Replay* remounts the slider to replay entrance effects; *Reset to defaults* writes the three axes back to `radiation / none / auto`.
-- **Settings card**: four theme cards, four effect chips (None / Stardust / Nova burst / Aurora) and twelve thumb options (Auto match / Block / ten explicit runners); everything is disabled under a read-only scope. `src/client/appearance-card.tsx` writes through `writeTl` (optimistic overlay + host persistence), and the slider and preview reflect the updated snapshot immediately.
+- **Level palette** (`sliderColorStart` / `sliderColorMid` / `sliderColorMax`): each is either empty (= follow the current theme's own colour, the default) or a lowercase `#rrggbb` hex. When any stop is set, the unset stops borrow the active theme's representative colours and the slider resolves a continuous three-stop gradient — start → mid → max, interpolated linearly in RGB. The resolved current colour follows the thumb's stop (`paletteColorAt(palette, fraction)`), so dragging from low to top re-tints the four track themes (radiation fill/highlight/particles, mosaic lit cells, neon capsule/dust, harness node chain/wave) and the stardust/nova/aurora effect layers, while the default empty palette keeps the original per-theme hard-coded pixels unchanged.
+- **Off keeps its host colour**: when the selected stop is `Off`, its label keeps the host's original label colour (`--dsw-alias-label-tertiary` / `--dsw-alias-label-primary`) instead of taking the palette colour; other stop labels, the track, thumb and particles use the resolved palette colour (`--dsh-tl-color-current`).
+- **Tick styles** (`sliderTicks`): `lit` (default) highlights passed ticks white with a soft glow, `same` paints passed ticks in the same colour as the remaining ticks, and `hidden` renders no tick nodes at all.
+- **Model-button colour ring** (`sliderModelRing`, default `false`): when `true` the model trigger button carries a palette-coloured ring (the ring colour is the current interpolated palette colour, or the theme representative colour when no custom hex is set) and `data-model-ring="on"`; `false` leaves the button untouched.
+- **Particle shape** (`sliderParticleShape`): `circle` (default), `diamond`, `star4`, or `custom` which draws the first glyph of `sliderParticleSymbol` (default `✦`). The shape applies to both the effect layers (stardust/nova/aurora) and theme particles (mosaic lit cells, neon dust, radiation and harness sparks).
+- **Palette reset**: *Reset palette to defaults* writes only the seven newer fields back to their defaults (empty colours, `lit`, `false`, `circle`, `'✦'`); *Reset to defaults* still writes the whole ten-field appearance back to defaults. Both resets are serialized across the settings scope so no field is dropped.
+- **Preview stage**: the group's live stage uses fixed sample stops `Off / Low / High / Max` (initial `High`); dragging only moves the local preview value and **never** writes host config; *Replay* remounts the slider to replay entrance effects; *Reset to defaults* writes the ten appearance fields back to their defaults.
+- **Settings card**: four theme cards, four effect chips (None / Stardust / Nova burst / Aurora) and twelve thumb options (Auto match / Block / ten explicit runners), followed by the *Colour & ticks* group: three colour rows with a picker, a `#rrggbb` text box and *Follow theme* clear button each, a three-state tick selector, the model-ring switch, four particle-shape options plus a single-glyph input, and the palette reset; everything is disabled under a read-only scope. `src/client/appearance-card.tsx` writes through `writeTl` / serialized `writeTlMany` (optimistic overlay + host persistence), and the slider and preview reflect the updated snapshot immediately. New locale keys ship in all ten languages.
 - **Development assets**: `python tools/effort-runners.py` regenerates `src/client/effort-slider/runners/*.ts` (PNG frames → inlined data URLs).
 
 ![Slider appearance settings card: live preview stage with theme, effect and thumb pickers](assets/slider-appearance.png)
 
 ![Default slider appearance](assets/slider-appearance-default.png)
 
+![Palette and ticks group: custom three-stop colours recolour the live preview](assets/slider-appearance-palette.png)
+
+![Palette reset restores the seven colour, tick, ring and particle fields to their defaults](assets/slider-appearance-palette-reset.png)
+
 The runner artwork is community fan art sourced from [HanaAyane/dsh-reasoning-effort](https://github.com/HanaAyane/dsh-reasoning-effort) (MIT). `tools/effort-runners.py` repalettes the nine family strips into inline 16-frame PNG modules (each ≤ 45 KB); the DeepSeek strip reuses the 8-frame whale-girl asset.
+
+The three-stop palette, the Off-label host colour rule, the three tick states, the model-button colour ring and the particle-shape/symbol options follow the feature ideas of [Microqian2th/dsh-codex-effort-slider](https://github.com/Microqian2th/dsh-codex-effort-slider) (MIT); the implementation here is independent and only touches this plugin's own render layer.
 
 ## Model UI takeover (since 4.4.0)
 
