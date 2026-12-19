@@ -1,5 +1,15 @@
 # Changelog
 
+## 4.17.16-rc.0 (2026-12-19)
+
+**滑条外观三维组合 · RS-15 刻度三态 + 模型按钮彩环 + 粒子形状（rc 预发布，`rc` 通道）**
+
+- feat(effort-slider): 刻度三态落 DOM：根 `data-ticks=lit|same|hidden`；主题刻度节点统一 `dsh-tl-tick` + `data-tick-lit`，`lit`（默认）已过点高亮白/主题原色，`same` 已过点与未过点同色，`hidden` 不渲染刻度节点（harness 节点同样随 `same` 全部未点亮、随 `hidden` 消失）。
+- 新增 `particles.ts`：`circle`（默认保留原绘制路径）/`diamond`/`star4`/`custom`（`fillText` 绘制 `sliderParticleSymbol` 首字形，空则 `✦`）；根 `data-particle-shape`；stardust/nova/aurora 星点与 mosaic 点亮格、neon 星尘、harness 满档波峰飞溅光点均按所选形状绘制。
+- `model-panel.tsx`：`sliderModelRing=true` 时模型触发按钮 `data-model-ring="on"` 并绘彩环（`box-shadow` 取当前档位 current 色；空自定义色回退当前主题代表色），默认 `off` 无彩环。
+- 测试：新增 `tests/effort-slider-look.spec.tsx` 10 例 + `tests/model-panel.spec.tsx` 增 3 例（24 例）；整套 vitest 42 文件 674 例全过；BDD 镜像 60 个（新增 `bdd/src/client/effort-slider/particles.feature`）。
+- 验证：typecheck 0、lint 0、vitest 42 文件 674 例、bdd:check 60/60、test:shadow 60、build 0、check:version ok（4.17.16-rc.0）。
+- 本 rc 仅发布到 npm `rc` 标签；正式版随后发布到 `next`，`latest` 保持 4.17.1。
 
 
 ## 4.17.14 (2026-12-19)
