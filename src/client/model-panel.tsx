@@ -28,10 +28,11 @@
  * became an effort chip that expands an inline segment slider
  * (`EffortSlider`) under the model line — stop count adapts to the model's
  * advertised efforts, `auto` sits leftmost, the thumb follows the pointer and
- * snaps on release. DeepSeek lines run the whale-girl runner strip as the
- * thumb (`isDeepSeekLine`); every other model gets the plain white knob. The
- * select's "provider default" reset survives as the ↺ button of the slider
- * row (submits the declared `defaultEffort`).
+ * snaps on release. The thumb comes from the slider appearance config
+ * (`sliderThumb`): `auto` matches the model family's runner, `block` forces
+ * the block fallback, runner ids pin one strip (`resolveThumb`). The select's
+ * "provider default" reset survives as the ↺ button of the slider row
+ * (submits the declared `defaultEffort`).
  *
  * Graceful degradation: when the harness provides no `modelDirectories`
  * service (older lines) the registration is skipped entirely and the shipped
@@ -42,6 +43,8 @@ import type { CSSProperties, JSX } from 'react'
 import type { SettingsScope } from './scope-face.ts'
 import { ContextRing } from './context-ring.tsx'
 import { EffortSlider } from './effort-slider/index.tsx'
+import { sliderAppearanceOf } from './effort-slider/appearance.ts'
+import { resolveThumb } from './effort-slider/thumbs.ts'
 import { orderEffortsForSlider } from '../thinking-level.ts'
 import { CONTEXT_WINDOW_PRESETS, formatContextWindow, validateContextWindow } from '../context-window.ts'
 import { TeamModeRow } from './team-mode-row.tsx'
@@ -56,15 +59,6 @@ const DEEPSEEK_PROVIDER = 'deepseek-official'
 export const DEEPSEEK_DEFAULT_WINDOW = 1_000_000
 /** Slider stop an unset window parks on: the thumb needs a position, the readout stays "unset". */
 const UNSET_STOP_INDEX = CONTEXT_WINDOW_PRESETS.findIndex(preset => preset.value === 256_000)
-
-/**
- * Whether one model line gets the whale-girl runner thumb: the official
- * DeepSeek route plus any gateway model whose id or display name says
- * deepseek (custom "DeepSeek"-named providers). Every other line gets the
- * plain white knob.
- */
-const isDeepSeekLine = (provider: string, modelId: string, name: string | undefined): boolean =>
-  provider === DEEPSEEK_PROVIDER || /deepseek/i.test(modelId) || /deepseek/i.test(name ?? '')
 
 /** Snapshot shown when the session's directory face is unavailable. */
 const UNAVAILABLE_STATE: ModelDirectoryState = {
@@ -544,6 +538,8 @@ export function ModelPanel({
   const showContextRing = (tlSnapshot.status === 'ready'
     ? (tlSnapshot.value as { contextRing?: boolean } | undefined)?.contextRing
     : undefined) ?? true
+  /** The configured slider appearance; each axis independently falls back to its default. */
+  const sliderAppearance = sliderAppearanceOf(tlSnapshot.status === 'ready' ? tlSnapshot.value : undefined)
 
   /**
    * The effort explicitly picked in THIS mount — the authoritative intent
@@ -935,7 +931,9 @@ export function ModelPanel({
                                 <EffortSlider
                                   stops={lineStops}
                                   value={lineEffort}
-                                  mascot={isDeepSeekLine(group.id, model.id, model.name)}
+                                  thumb={resolveThumb(sliderAppearance.sliderThumb, {
+                                    provider: group.id, modelId: model.id, modelName: model.name,
+                                  })}
                                   disabled={busy}
                                   onCommit={id => chooseEffort(group.id, model.id, id)}
                                   t={t}

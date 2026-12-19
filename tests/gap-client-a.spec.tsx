@@ -86,7 +86,7 @@ describe('effort-slider: 档位标签与拇指', () => {
     let tree: ReturnType<typeof create> | undefined
     act(() => {
       tree = create(createElement(EffortSlider, {
-        stops: [], value: undefined, mascot: false, disabled: false, onCommit: () => {}, t,
+        stops: [], value: undefined, thumb: { kind: 'block' }, disabled: false, onCommit: () => {}, t,
       }))
     })
     expect(tree?.toJSON()).toBeNull()
@@ -106,12 +106,13 @@ describe('effort-slider: 档位标签与拇指', () => {
     act(() => {
       tree = create(createElement(EffortSlider, {
         stops: [{ id: 'auto', name: 'Auto' }, { id: 'low', name: 'Low' }, { id: 'high', name: 'High' }],
-        value: 'auto', mascot: true, disabled: false, onCommit: () => {}, t,
+        value: 'auto', thumb: { kind: 'runner', id: 'deepseek' }, disabled: false, onCommit: () => {}, t,
       }))
     })
     const json = tree?.toJSON() as { props: Record<string, unknown>; children: unknown[] }
     expect(json.props.role).toBe('slider')
     expect(json.props['data-theme']).toBe('radiation')
+    expect(json.props['data-thumb']).toBe('deepseek')
     expect(json.props['data-top']).toBe('0')
     expect(json.props['aria-valuenow']).toBe(0)
     expect(json.props['aria-valuetext']).toBe('Auto')

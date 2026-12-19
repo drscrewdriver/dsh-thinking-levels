@@ -10,8 +10,8 @@
  * reduced-motion freezes motion. Deviations requested for this plugin: the
  * stop count adapts to the model's advertised efforts (not a fixed triple),
  * `auto` is pinned leftmost (see `orderEffortsForSlider`), and the whale-girl
- * runner thumb is per-line — DeepSeek lines run the 8-frame strip, every other
- * model gets the plain knob.
+ * thumb is resolved by the appearance config: a family runner strip or the
+ * pure-geometry block fallback (`data-thumb`).
  *
  * The track is drawn by a theme from `./themes/` (default: the procedural
  * radiation canvas). Inline styling only (no CSS modules in the client
@@ -22,13 +22,15 @@
 import { useEffect, useRef, useState } from 'react'
 import type { CSSProperties, JSX, KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from 'react'
 import { nearestEffortStopIndex } from '../../thinking-level.ts'
-import { WHALE_RUN_STRIP_SRC } from '../whale-mascot.ts'
 import {
-  GIRL_B, GIRL_CLASS, GIRL_H, GIRL_W, KNOB, KNOB_CLASS, LABEL_H, PAD_KNOB, PAD_MASCOT, RUN_CLASS,
-  STRIP_CSS_H, STRIP_CSS_W, TRACK_B, TRACK_H, ZONE_CLASS, ZONE_H, at,
+  GIRL_B, GIRL_CLASS, KNOB, KNOB_CLASS, LABEL_H, PAD_KNOB, PAD_MASCOT, RUN_CLASS,
+  TRACK_B, TRACK_H, ZONE_CLASS, ZONE_H, at,
 } from './geometry.ts'
+import { ensureRunnerStyle, RUNNERS } from './runners/index.ts'
+import type { RunnerSprite } from './runners/index.ts'
 import { ensureThemeStyle, THEMES } from './themes/index.ts'
 import type { ThemeDrawState } from './themes/index.ts'
+import type { ThumbSpec } from './thumbs.ts'
 
 /** One ordered stop of the track (already run through `orderEffortsForSlider`). */
 export interface EffortStop {
@@ -41,8 +43,8 @@ export interface EffortSliderProps {
   stops: readonly EffortStop[]
   /** The line's effective effort (current selection, else the model default). */
   value: string | undefined
-  /** true = whale-girl runner thumb (DeepSeek lines); false = plain white knob. */
-  mascot: boolean
+  /** Thumb to draw: a family runner strip or the block fallback. */
+  thumb: ThumbSpec
   /** Frozen while a route write is in flight. */
   disabled: boolean
   /** Commit the picked stop id (once per gesture / keypress). */
@@ -71,16 +73,17 @@ const zoneStyle: CSSProperties = {
 const zoneDisabledStyle: CSSProperties = { ...zoneStyle, opacity: 0.55, cursor: 'default' }
 const zoneActiveStyle: CSSProperties = { ...zoneStyle, cursor: 'pointer' }
 
-const girlStyle: CSSProperties = {
+/** Inline geometry/background of one runner strip; its animation lives in the runner stylesheet. */
+const runnerStyle = (runner: RunnerSprite): CSSProperties => ({
   position: 'absolute',
-  width: `${GIRL_W}px`,
-  height: `${GIRL_H}px`,
-  backgroundImage: `url(${WHALE_RUN_STRIP_SRC})`,
-  backgroundSize: `${STRIP_CSS_W}px ${STRIP_CSS_H}px`,
+  width: `${runner.frameW / 2}px`,
+  height: `${runner.frameH / 2}px`,
+  backgroundImage: `url(${runner.src})`,
+  backgroundSize: `${(runner.frameW * runner.frames) / 2}px ${runner.frameH / 2}px`,
   backgroundRepeat: 'no-repeat',
   transform: 'translateX(-50%)',
   pointerEvents: 'none',
-}
+})
 
 const knobStyle: CSSProperties = {
   position: 'absolute',
@@ -113,7 +116,7 @@ const labelActiveStyle: CSSProperties = {
  * The effort slider for one model line. Renders `null` for an empty stop list —
  * a thrown render would abdicate the whole model-seat entry.
  */
-export function EffortSlider({ stops, value, mascot, disabled, onCommit, t }: EffortSliderProps): JSX.Element | null {
+export function EffortSlider({ stops, value, thumb, disabled, onCommit, t }: EffortSliderProps): JSX.Element | null {
   const [dragPos, setDragPos] = useState<number | null>(null)
   // Mirror for the pointer handlers: React state can lag one native event, which
   // would make a fast down→move→up gesture drop frames (or the release no-op).
@@ -190,8 +193,10 @@ export function EffortSlider({ stops, value, mascot, disabled, onCommit, t }: Ef
 
   if (stops.length === 0) return null
   ensureThemeStyle(theme)
+  const runner = thumb.kind === 'runner' ? RUNNERS[thumb.id] : undefined
+  if (thumb.kind === 'runner') ensureRunnerStyle(thumb.id)
 
-  const pad = mascot ? PAD_MASCOT : PAD_KNOB
+  const pad = runner !== undefined ? PAD_MASCOT : PAD_KNOB
   const count = stops.length
   const indexOf = (fraction: number): number =>
     count <= 1 ? 0 : Math.min(count - 1, Math.max(0, Math.round(fraction * (count - 1))))
@@ -276,6 +281,7 @@ export function EffortSlider({ stops, value, mascot, disabled, onCommit, t }: Ef
       role="slider"
       className={ZONE_CLASS}
       data-theme={theme.id}
+      data-thumb={thumb.kind === 'runner' ? thumb.id : 'block'}
       tabIndex={disabled ? -1 : 0}
       aria-label={t('input.effort.title')}
       aria-valuemin={0}
@@ -301,17 +307,22 @@ export function EffortSlider({ stops, value, mascot, disabled, onCommit, t }: Ef
         pad={pad}
         canvasRef={canvasRef}
       />
-      {mascot
+      {runner !== undefined && thumb.kind === 'runner'
         ? (
           <div
-            className={`${RUN_CLASS} ${GIRL_CLASS}`}
-            style={{ ...girlStyle, left: at(shownFraction, pad), bottom: `${GIRL_B}px` }}
+            className={`${RUN_CLASS} ${GIRL_CLASS} dsh-tl-runner-${thumb.id}`}
+            style={{ ...runnerStyle(runner), left: at(shownFraction, pad), bottom: `${GIRL_B}px` }}
           />
         )
         : (
           <div
             className={KNOB_CLASS}
-            style={{ ...knobStyle, left: at(shownFraction, pad), bottom: `${TRACK_B + TRACK_H / 2 - KNOB / 2}px` }}
+            style={{
+              ...knobStyle,
+              borderRadius: '8px',
+              left: at(shownFraction, pad),
+              bottom: `${TRACK_B + TRACK_H / 2 - KNOB / 2}px`,
+            }}
           />
         )}
       {count <= 6 && stops.map((stop, index) => (

@@ -12,9 +12,9 @@
     ".cjs"
   ],
   "expect": {
-    "files": 39,
-    "mirrors": 39,
-    "anchors": 182
+    "files": 52,
+    "mirrors": 52,
+    "anchors": 216
   },
   "mirrors": [
     {
@@ -42,12 +42,60 @@
       "mirror": "bdd/src/client/context-ring.feature"
     },
     {
+      "src": "src/client/effort-slider/appearance.ts",
+      "mirror": "bdd/src/client/effort-slider/appearance.feature"
+    },
+    {
       "src": "src/client/effort-slider/geometry.ts",
       "mirror": "bdd/src/client/effort-slider/geometry.feature"
     },
     {
       "src": "src/client/effort-slider/index.tsx",
       "mirror": "bdd/src/client/effort-slider/index.feature"
+    },
+    {
+      "src": "src/client/effort-slider/runners/claude.ts",
+      "mirror": "bdd/src/client/effort-slider/runners/claude.feature"
+    },
+    {
+      "src": "src/client/effort-slider/runners/deepseek-winter.ts",
+      "mirror": "bdd/src/client/effort-slider/runners/deepseek-winter.feature"
+    },
+    {
+      "src": "src/client/effort-slider/runners/gemini.ts",
+      "mirror": "bdd/src/client/effort-slider/runners/gemini.feature"
+    },
+    {
+      "src": "src/client/effort-slider/runners/glm.ts",
+      "mirror": "bdd/src/client/effort-slider/runners/glm.feature"
+    },
+    {
+      "src": "src/client/effort-slider/runners/grok.ts",
+      "mirror": "bdd/src/client/effort-slider/runners/grok.feature"
+    },
+    {
+      "src": "src/client/effort-slider/runners/index.ts",
+      "mirror": "bdd/src/client/effort-slider/runners/index.feature"
+    },
+    {
+      "src": "src/client/effort-slider/runners/kimi.ts",
+      "mirror": "bdd/src/client/effort-slider/runners/kimi.feature"
+    },
+    {
+      "src": "src/client/effort-slider/runners/match.ts",
+      "mirror": "bdd/src/client/effort-slider/runners/match.feature"
+    },
+    {
+      "src": "src/client/effort-slider/runners/minimax.ts",
+      "mirror": "bdd/src/client/effort-slider/runners/minimax.feature"
+    },
+    {
+      "src": "src/client/effort-slider/runners/openai.ts",
+      "mirror": "bdd/src/client/effort-slider/runners/openai.feature"
+    },
+    {
+      "src": "src/client/effort-slider/runners/qwen.ts",
+      "mirror": "bdd/src/client/effort-slider/runners/qwen.feature"
     },
     {
       "src": "src/client/effort-slider/themes/index.ts",
@@ -60,6 +108,10 @@
     {
       "src": "src/client/effort-slider/themes/types.ts",
       "mirror": "bdd/src/client/effort-slider/themes/types.feature"
+    },
+    {
+      "src": "src/client/effort-slider/thumbs.ts",
+      "mirror": "bdd/src/client/effort-slider/thumbs.feature"
     },
     {
       "src": "src/client/effort-sync-ui.tsx",

@@ -2,7 +2,7 @@
 # @bdd-anchor: EffortStop
 # @bdd-anchor: EffortSliderProps
 # @bdd-anchor: EffortSlider
-# @bdd-hash: 6fce77d49279
+# @bdd-hash: 0ee5ca753917
 
 Feature: client/effort-slider/index
   作为本仓维护者
