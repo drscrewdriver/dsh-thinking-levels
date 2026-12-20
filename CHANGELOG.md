@@ -1,5 +1,14 @@
 # Changelog
 
+## 4.17.23 (2026-12-20)
+
+**霓虹胶囊内元素拆分为气泡层 + 星星层（独立绘制、各自动态）**
+
+- feat(effort-slider): `themes/neon.tsx` 将霓虹胶囊内部拆成两个独立绘制层：`drawNeonBubbles` 只画上升光泽气泡（半透明体 + 亮边描边 + 高光点，慢速上浮并左右摇摆）；`drawNeonStars` 只画闪烁四角星（慢速漂移 + 呼吸脉冲）；`drawNeon` 清屏后依次组合两层。移除原先杂乱的像素星尘层，`circle` 在星星层映射为经典四角星，`diamond`/`custom` 可分别切换菱形与自定义字形，气泡始终保持圆形；档位越高两层元素越多越亮，顶档追加元素；`reducedMotion` 冻结在 t=0，`neon` 主题保留 `ambient: true`，选霓虹胶囊后输入区静止时也会持续动态播放气泡与星星。
+- docs: `README.md` / `README.zh.md` 更新霓虹胶囊两层说明与粒子形状作用范围；BDD 镜像 `neon.feature` 重新生成（62 镜像）。
+- 测试：`tests/effort-slider-appearance.spec.tsx` 拆层断言（气泡层无多边形/星星层无圆弧、组合层无像素方块、数量随档位与顶档增长、动态帧与 reduced-motion 冻结）；`tests/effort-slider-look.spec.tsx` 更新为气泡恒圆 + 星星层 circle→四角星、diamond、star4、custom 字形。
+- 验证：typecheck 0、lint 0、vitest 43 文件 690 例全过、bdd:check 62/62、test:shadow 62、build 0（`lib/client.js` 1.08 MB）、check:version ok（4.17.23）。
+- 按 `next` 通道发布：`next`=4.17.23，`latest` 保持 4.17.1，`dsh-*` 线标签不随之移动，GitHub Release 不设 Latest 徽标。
 ## 4.17.22 (2026-12-20)
 
 **思考档位设置面板修复：独立外观抽屉去重 · 默认收起**
