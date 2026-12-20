@@ -13,7 +13,7 @@ import { WHALE_RUN_STRIP, WHALE_RUN_STRIP_SRC } from '../src/client/whale-mascot
 import { DEFAULT_APPEARANCE, RUNNER_IDS, SLIDER_EFFECTS, SLIDER_THUMBS, type RunnerId } from '../src/slider-appearance.ts'
 import { THEMES, resolveTheme } from '../src/client/effort-slider/themes/index.ts'
 import { drawMosaic, MOSAIC_THEME, MOSAIC_THEME_ID } from '../src/client/effort-slider/themes/mosaic.tsx'
-import { drawNeon, NEON_CSS, NEON_THEME, NEON_THEME_ID } from '../src/client/effort-slider/themes/neon.tsx'
+import { drawNeon, drawNeonBubbles, drawNeonStars, NEON_CSS, NEON_THEME, NEON_THEME_ID } from '../src/client/effort-slider/themes/neon.tsx'
 import { drawHarness, HARNESS_CSS, HARNESS_THEME, HARNESS_THEME_ID } from '../src/client/effort-slider/themes/harness.tsx'
 import type { ThemeDrawState } from '../src/client/effort-slider/themes/types.ts'
 import { SLIDER_THEMES } from '../src/slider-appearance.ts'
@@ -312,16 +312,16 @@ describe('effort-slider/themes: 主题轴注册与渲染', () => {
     act(() => { tree?.unmount() })
   })
 
-  it('drawNeon：档位越高星尘越多越亮；顶档更亮；气泡上升 + 四角星漂移；reduced-motion 冻结时间', () => {
-    function paint(index: number, top = false, time = 0, reducedMotion = true) {
-      const rects: { x: number; y: number; w: number; h: number; style: string; alpha: number }[] = []
+  it('drawNeon 拆成独立气泡层与星星层：气泡上升、星星漂移闪烁；档位/顶档增多；reduced-motion 冻结；不再有像素星尘', () => {
+    function paintLayer(kind: 'all' | 'bubbles' | 'stars', index: number, top = false, time = 0, reducedMotion = true) {
+      const rects: { style: string }[] = []
       const fills: { style: string; arcs: number[][]; lines: number[] }[] = []
-      const strokes: { style: string; width: number; arcs: number[][] }[] = []
+      const strokes: { style: string; arcs: number[][] }[] = []
       let pendingArcs: number[][] = []
       let pendingLines: number[] = []
       const ctx = {
         fillStyle: '' as unknown, strokeStyle: '' as unknown, lineWidth: 1,
-        clearRect: () => {},
+        clearRect: () => { pendingArcs = []; pendingLines = [] },
         beginPath: () => { pendingArcs = []; pendingLines = [] },
         closePath: () => {},
         moveTo: (x: number, y: number) => { pendingLines.push(x, y) },
@@ -331,45 +331,60 @@ describe('effort-slider/themes: 主题轴注册与渲染', () => {
           const style = typeof ctx.fillStyle === 'string' ? ctx.fillStyle : '[gradient]'
           fills.push({ style, arcs: pendingArcs.slice(), lines: pendingLines.slice() })
         },
-        stroke: () => { strokes.push({ style: String(ctx.strokeStyle), width: Number(ctx.lineWidth), arcs: pendingArcs.slice() }) },
-        fillRect(x: number, y: number, w: number, h: number) {
-          const m = /rgba\([^)]*?,\s*([0-9.]+)\)/.exec(String(ctx.fillStyle))
-          rects.push({ x, y, w, h, style: String(ctx.fillStyle), alpha: m ? Number(m[1]) : 1 })
-        },
+        stroke: () => { strokes.push({ style: String(ctx.strokeStyle), arcs: pendingArcs.slice() }) },
+        fillRect: () => { rects.push({ style: String(ctx.fillStyle) }) },
       }
       const state: ThemeDrawState = {
         fraction: index / 4, index, count: 5, top, dragging: false, reducedMotion,
       }
-      drawNeon(ctx as unknown as CanvasRenderingContext2D, 160, 24, time, state)
-      const meanAlpha = rects.reduce((s, r) => s + r.alpha, 0) / Math.max(1, rects.length)
-      const bubbleRims = strokes.filter((s) => s.style.startsWith('rgba(236, 246, 255'))
-      const starFills = fills.filter((f) => f.style.startsWith('rgba(255, 250, 240'))
-      return { rects, meanAlpha, bubbleRims, starFills }
+      const context = ctx as unknown as CanvasRenderingContext2D
+      if (kind === 'bubbles') drawNeonBubbles(context, 160, 24, time, state)
+      else if (kind === 'stars') drawNeonStars(context, 160, 24, time, state)
+      else drawNeon(context, 160, 24, time, state)
+      const bubbleRims = strokes.filter((s) => s.style.startsWith('rgba(236, 246, 255') || s.style.startsWith('rgba(240, 248, 255'))
+      const bubbleFills = fills.filter((f) => f.arcs.length > 0)
+      const starFills = fills.filter((f) => f.lines.length === 16 && f.arcs.length === 0)
+      const warmStars = starFills.filter((f) => f.style.startsWith('rgba(255, 250, 240'))
+      return { rects, fills, strokes, bubbleRims, bubbleFills, starFills, warmStars }
     }
-    const low = paint(1)
-    const high = paint(3)
-    const top = paint(4, true)
+    const lowB = paintLayer('bubbles', 1)
+    const highB = paintLayer('bubbles', 3)
+    const topB = paintLayer('bubbles', 4, true)
+    const lowS = paintLayer('stars', 1)
+    const highS = paintLayer('stars', 3)
+    const topS = paintLayer('stars', 4, true)
+    // Two separate painters: the bubble layer has only gloss bubbles (body +
+    // highlight + rim); the star layer has only four-point sparkles.
+    expect(lowB.rects).toHaveLength(0)
+    expect(lowB.starFills).toHaveLength(0)
+    expect(lowB.bubbleRims).toHaveLength(4)
+    expect(lowB.bubbleFills).toHaveLength(8)
+    expect(lowS.rects).toHaveLength(0)
+    expect(lowS.bubbleRims).toHaveLength(0)
+    expect(lowS.bubbleFills).toHaveLength(0)
+    expect(lowS.starFills).toHaveLength(3)
+    expect(lowS.warmStars).toHaveLength(3)
+    for (const s of lowS.starFills) expect(s.lines).toHaveLength(16)
+    // Density grows with the stop and the top stop adds extra elements.
+    expect(highB.bubbleRims.length).toBeGreaterThan(lowB.bubbleRims.length)
+    expect(topB.bubbleRims.length).toBeGreaterThan(highB.bubbleRims.length)
+    expect(lowS.starFills).toHaveLength(3)
+    expect(highS.starFills).toHaveLength(4)
+    expect(topS.starFills).toHaveLength(6)
+    // The composed painter clears once, has no square dust, and paints both layers.
+    const all = paintLayer('all', 3)
+    expect(all.rects).toHaveLength(0)
+    expect(all.bubbleRims).toHaveLength(highB.bubbleRims.length)
+    expect(all.starFills).toHaveLength(4)
+    expect(all.fills.length).toBe(highB.fills.length + highS.fills.length)
     expect(NEON_THEME.ambient).toBe(true)
-    expect(low.rects.length).toBeGreaterThan(0)
-    expect(high.rects.length).toBeGreaterThan(low.rects.length)
-    expect(high.meanAlpha).toBeGreaterThan(low.meanAlpha)
-    expect(top.meanAlpha).toBeGreaterThanOrEqual(high.meanAlpha)
-    // Bubbles: more at higher levels, and the top stop adds extra bubbles.
-    expect(low.bubbleRims.length).toBeGreaterThan(0)
-    expect(high.bubbleRims.length).toBeGreaterThan(low.bubbleRims.length)
-    expect(top.bubbleRims.length).toBeGreaterThan(high.bubbleRims.length)
-    // Four-point stars: more at higher levels, top adds one more.
-    expect(low.starFills).toHaveLength(3)
-    expect(high.starFills).toHaveLength(4)
-    expect(top.starFills).toHaveLength(6)
-    for (const star of top.starFills) expect(star.lines).toHaveLength(16)
-    // Reduced motion freezes bubbles/stars at t=0; live motion changes them.
-    expect(paint(2, false, 0).rects).toEqual(paint(2, false, 9876).rects)
-    expect(paint(2, false, 0, false).rects).not.toEqual(paint(2, false, 9876, false).rects)
-    const frozen = paint(2, false, 0, true)
-    const moving = paint(2, false, 9876, false)
-    expect(frozen.bubbleRims[0]?.arcs).not.toEqual(moving.bubbleRims[0]?.arcs)
-    expect(frozen.starFills[0]?.lines).not.toEqual(moving.starFills[0]?.lines)
+    // Reduced motion freezes both layers; live motion moves bubbles and stars.
+    expect(paintLayer('bubbles', 2, false, 0, true).bubbleRims).toEqual(paintLayer('bubbles', 2, false, 9876, true).bubbleRims)
+    expect(paintLayer('stars', 2, false, 0, true).warmStars).toEqual(paintLayer('stars', 2, false, 9876, true).warmStars)
+    expect(paintLayer('bubbles', 2, false, 0, false).bubbleRims).not.toEqual(paintLayer('bubbles', 2, false, 9876, false).bubbleRims)
+    const movingStars = paintLayer('stars', 2, false, 9876, false)
+    const frozenStars = paintLayer('stars', 2, false, 0, true)
+    expect(frozenStars.warmStars).not.toEqual(movingStars.warmStars)
   })
 })
 

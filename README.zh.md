@@ -97,15 +97,15 @@ config:
 
 默认 `radiation` + `none` + `auto`、三段颜色为空字符串、`lit`、`false`、`circle`、`'✦'`；未知枚举、非法 hex 或非布尔彩环开关会被 schema 拒绝，旧快照缺失/未知字段逐字段回落默认。
 
-- **轨道主题**（`sliderTheme`）：`radiation` 辐射（原样迁移，像素级不变）、`mosaic` 粒子墙（点亮格 + 激光点阵）、`neon` 霓虹胶囊（平涂胶囊 + 满档软擦除 + 上升气泡与漂移四角星）、`harness` 深海光链（节点光链 + 满档甩浪）。主题只换轨道绘制，不改 stops 数量/顺序/提交语义。
+- **轨道主题**（`sliderTheme`）：`radiation` 辐射（原样迁移，像素级不变）、`mosaic` 粒子墙（点亮格 + 激光点阵）、`neon` 霓虹胶囊（平涂胶囊 + 满档软擦除 + 气泡与星星两层独立动态内元素：上升光泽气泡、漂移闪烁四角星）、`harness` 深海光链（节点光链 + 满档甩浪）。主题只换轨道绘制，不改 stops 数量/顺序/提交语义。
 - **常驻动效**：默认 `radiation` + `none` 的输入区滑条静止时只画单帧，拖动时才动；主题可以自带常驻动效——显式选择 `neon` 后胶囊内的气泡与星场会持续上浮/漂移；设置页的预览舞台始终播放动效用于展示。
 - **特效**（`sliderEffect`）：`none` 无特效（不渲染特效层、不启动额外 rAF）、`stardust` 常驻星尘、`nova` 星爆（只在「非顶档 → 顶档」触发一次，已在顶档打开不触发）、`aurora` 极光（常驻星尘上叠一次满档星爆）。主题与特效共用一条 rAF；`prefers-reduced-motion: reduce` 下只画静态帧。
 - **滑块**（`sliderThumb`）：`auto` 自动匹配模型家族（9 个家族 runner：deepseek / openai / claude / gemini / grok / kimi / glm / qwen / minimax，provider 别名同样生效，如 `anthropic`→claude、`z.ai`→glm、`dashscope`→qwen、`minimax-cn`→minimax；未知模型回落方块滑块）、`block` 方块滑块（纯几何方块，对所有模型行生效，也是未知家族的回落）、或显式钉住 10 个 runner 之一（`deepseek-winter` 仅显式可选）。DeepSeek 默认 runner 仍是 8 帧鲸鱼娘；其余 runner 为 16 帧精灵条，每张内联 data URL ≤ 45 KB。原先非 DeepSeek 模型在 `auto` 下显示白色圆钮，现在得到家族 runner；`block` 是回落，也可对任意模型行显式钉住。
-- **三档调色**（`sliderColorStart` / `sliderColorMid` / `sliderColorMax`）：每段可为空（默认，跟随当前主题内置代表色）或小写 `#rrggbb`。任一段自定义后，未设的段借用当前主题的代表色，合成连续三段色带（起始 → 中段 → 最高档，RGB 分段线性插值）；解析出的当前色随拇指所在档位变化（`paletteColorAt(palette, fraction)`），拖动时四个轨道主题（radiation 填充/高光/粒子、mosaic 点亮格、neon 胶囊/星尘、harness 节点光链/波峰）以及 stardust / nova / aurora 特效都会跟着变色；三段全空时保留各主题原有硬编码绘制，默认观感不变。
+- **三档调色**（`sliderColorStart` / `sliderColorMid` / `sliderColorMax`）：每段可为空（默认，跟随当前主题内置代表色）或小写 `#rrggbb`。任一段自定义后，未设的段借用当前主题的代表色，合成连续三段色带（起始 → 中段 → 最高档，RGB 分段线性插值）；解析出的当前色随拇指所在档位变化（`paletteColorAt(palette, fraction)`），拖动时四个轨道主题（radiation 填充/高光/粒子、mosaic 点亮格、neon 胶囊/气泡/星星、harness 节点光链/波峰）以及 stardust / nova / aurora 特效都会跟着变色；三段全空时保留各主题原有硬编码绘制，默认观感不变。
 - **Off 档文字保留宿主原色**：当前档位为 Off 时，该档位文字沿用宿主 `--dsw-alias-label-tertiary` / `--dsw-alias-label-primary`，不套调色；其余档位文字、轨道、滑块与粒子使用解析出的 `--dsh-tl-color-current`。
 - **刻度三态**（`sliderTicks`）：`lit`（默认）已过刻度高亮白 + 柔光；`same` 已过刻度与未过刻度同色；`hidden` 不渲染刻度节点。
 - **模型按钮彩环**（`sliderModelRing`，默认 `false`）：开启后模型触发按钮带一圈彩环（颜色取当前档位在三段色带里的插值；未自定义时取当前主题代表色），根节点 `data-model-ring="on"`；关闭时按钮保持原样。
-- **粒子形状**（`sliderParticleShape`）：`circle`（默认）/ `diamond` / `star4` / `custom`（用 `sliderParticleSymbol` 的首个字形，默认 `✦`）。形状同时作用于特效层（stardust / nova / aurora）与主题粒子（mosaic 点亮格、neon 星尘、radiation 与 harness 光点）。
+- **粒子形状**（`sliderParticleShape`）：`circle`（默认）/ `diamond` / `star4` / `custom`（用 `sliderParticleSymbol` 的首个字形，默认 `✦`）。形状同时作用于特效层（stardust / nova / aurora）与主题粒子（mosaic 点亮格、neon 星星层（气泡保持圆形）、radiation 与 harness 光点）。
 - **恢复配色默认**：只把后 7 个字段写回默认（三色清空、`lit`、`false`、`circle`、`'✦'`）；「恢复默认」则把完整 10 字段外观写回默认。批量写经过串行化，避免并发丢失字段。
 - **预览舞台**：「滑条外观」组顶部是实时预览，固定示例档位 `Off / Low / High / Max`（初始 `High`）；在舞台上拖动只改本地预览值，**不写宿主配置**；「重播」重新挂载滑块以重播入场特效；「恢复默认」把 10 个外观字段写回默认。
 - **设置卡**：4 张主题卡 + 4 个特效 chip（无特效 / 星尘 / 星爆 / 极光）+ 12 个滑块选项（自动匹配 / 方块滑块 / 10 个显式 runner），其后是「配色与刻度」组：三段颜色行（取色器 + `#rrggbb` 文本框 + 「跟随主题」清除）、刻度三态、彩环开关、四种粒子形状 + 单字符输入、恢复配色默认；只读 scope 下全部禁用。`src/client/appearance-card.tsx` 经 `writeTl` / 串行化 `writeTlMany` 走乐观叠加 + 宿主持久化，快照更新后滑条与预览即时回显（无需刷新）。新增文案键 10 语齐备。

@@ -9,7 +9,7 @@ import { EffortSlider } from '../src/client/effort-slider/index.tsx'
 import { drawStardust, drawNova, drawAurora } from '../src/client/effort-slider/effects.ts'
 import type { EffectDrawState } from '../src/client/effort-slider/effects.ts'
 import { drawMosaic } from '../src/client/effort-slider/themes/mosaic.tsx'
-import { drawNeon } from '../src/client/effort-slider/themes/neon.tsx'
+import { drawNeon, drawNeonBubbles, drawNeonStars } from '../src/client/effort-slider/themes/neon.tsx'
 import { drawHarness } from '../src/client/effort-slider/themes/harness.tsx'
 import { normalizeAppearance, SLIDER_PARTICLE_SHAPES, type SliderAppearance, type SliderThemeId } from '../src/slider-appearance.ts'
 
@@ -288,23 +288,39 @@ describe('effort-slider/particles: 四形状作用于特效与主题粒子', () 
     expect(diamond.fills.filter((f) => f.lines.length === 8 && f.arcs.length === 0).length).toBe(custom.texts.length)
   })
 
-  it('neon 星尘：circle 保持像素格；custom 画字形、star4 画四角星', () => {
+  it('neon 两层分开：气泡恒为圆；星星默认四角星，diamond/star4/custom 切形状', () => {
     const base = lookState()
     const circle = record(drawNeon, base)
-    expect(circle.rects).toBe(29)
+    expect(circle.rects).toBe(0)
     expect(circle.texts).toHaveLength(0)
+    // Bubbles (6 at this stop): each has a body arc and a highlight arc, no polygon.
+    const bubbleFills = circle.fills.filter((f) => f.arcs.length > 0 && f.lines.length === 0)
+    expect(bubbleFills).toHaveLength(12)
+    // Stars (4): circle keeps the classic warm four-point sparkle.
+    const warm = circle.fills.filter((f) => f.style.startsWith('rgba(255, 250, 240'))
+    expect(warm).toHaveLength(4)
+    for (const f of warm) expect(f.lines).toHaveLength(16)
     const custom = record(drawNeon, { ...base, particleShape: 'custom', particleSymbol: '◆' })
     expect(custom.rects).toBe(0)
-    expect(custom.texts).toHaveLength(29)
+    // Bubbles stay circular; only the star layer becomes the custom glyph.
+    expect(custom.fills.filter((f) => f.arcs.length > 0 && f.lines.length === 0)).toHaveLength(12)
+    expect(custom.texts).toHaveLength(4)
     expect(custom.texts.every((x) => x.text === '◆')).toBe(true)
+    const diamond = record(drawNeon, { ...base, particleShape: 'diamond' })
+    expect(diamond.texts).toHaveLength(0)
+    expect(diamond.fills.filter((f) => f.lines.length === 8 && f.arcs.length === 0
+      && f.style.startsWith('rgba(255, 250, 240'))).toHaveLength(4)
     const star = record(drawNeon, { ...base, particleShape: 'star4' })
-    expect(star.rects).toBe(0)
     expect(star.texts).toHaveLength(0)
-    // star4 dust path: moveTo + 7 lineTo => 16 numbers. New neon star
-    // sparkles also use star4 but carry the warm sparkle tint.
     expect(star.fills.filter((f) => f.lines.length === 16 && f.arcs.length === 0
-      && f.style.startsWith('rgba(196, 224, 255'))).toHaveLength(29)
-    expect(star.fills.filter((f) => f.style.startsWith('rgba(255, 250, 240'))).toHaveLength(4)
+      && f.style.startsWith('rgba(255, 250, 240'))).toHaveLength(4)
+    // The standalone layers are separable: bubbles never emit polygons, stars never emit arcs.
+    const bubblesOnly = record(drawNeonBubbles, base)
+    expect(bubblesOnly.fills).toHaveLength(12)
+    expect(bubblesOnly.fills.every((f) => f.arcs.length > 0 && f.lines.length === 0)).toBe(true)
+    const starsOnly = record(drawNeonStars, base)
+    expect(starsOnly.fills).toHaveLength(4)
+    expect(starsOnly.fills.every((f) => f.lines.length === 16 && f.arcs.length === 0)).toBe(true)
   })
 
   it('harness 满档波峰飞溅光点：circle 保持像素点；custom/star4 用所选形状', () => {

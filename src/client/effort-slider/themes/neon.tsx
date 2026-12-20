@@ -1,11 +1,12 @@
 /**
- * The `neon` theme — a flat accent capsule with stardust inside the rail.
+ * The `neon` theme — a flat accent capsule with two separate inner layers.
  *
- * The track is a solid blue-violet capsule; an inline canvas seeds it with
- * deterministic stardust whose density and brightness rise with the stop.
- * At the top stop a soft-edged light wipe crosses the capsule via CSS mask,
- * so the accent is gently erased under the sweep without touching the
- * thumb or label. Reduced motion freezes the dust and still shows the wipe.
+ * The track is a solid blue-violet capsule; an inline canvas paints two
+ * independent dynamic layers: rising gloss bubbles (`drawNeonBubbles`) and
+ * twinkling drifting stars (`drawNeonStars`), composed by `drawNeon`. Both
+ * swell with the stop. At the top stop a soft-edged light wipe crosses the
+ * capsule via CSS mask without touching the thumb or label. Reduced motion
+ * freezes both layers at t=0 and still shows the wipe.
  *
  * Every rule is scoped under `.dsh-tl-zone[data-theme="neon"]` so it only
  * overrides the default sheet while a neon slider is mounted.
@@ -104,63 +105,43 @@ function dustNoise(index: number, salt: number): number {
   return n - Math.floor(n)
 }
 
-export function drawNeon(
+/**
+ * Layer 1 — bubbles: translucent gloss spheres rising through the capsule.
+ * Each has a tinted body, a lit rim and a small top-left highlight; they
+ * drift upward with a slow sideways sway. Reduced motion pins them to t=0.
+ * The layer never clears the canvas so the host can compose it with stars.
+ */
+export function drawNeonBubbles(
   context: CanvasRenderingContext2D,
   width: number,
   height: number,
   time: number,
   state: ThemeDrawState,
 ): void {
-  context.clearRect(0, 0, width, height)
-  if (width <= 0 || height <= 0) return
+  if (!(width > 0) || !(height > 0)) return
   const level = state.count <= 1 ? 0 : Math.min(1, Math.max(0, state.index / (state.count - 1)))
   const current = state.palette === null || state.palette === undefined ? null : paletteRgbAt(state.palette, state.fraction)
-  const speed = state.dragging ? 2.4 : 1
-  const shape = particleShapeOf(state)
-  const symbol = particleSymbolOf(state)
-  const count = Math.round(16 + 26 * level + (state.top ? 8 : 0))
-  for (let i = 0; i < count; i += 1) {
-    const x = Math.floor(dustNoise(i, 1) * width)
-    const y = Math.floor(dustNoise(i, 2) * height)
-    const twinkle = state.reducedMotion
-      ? 0.82
-      : 0.56 + 0.44 * Math.sin(time * 0.0036 * speed + i * 1.73)
-    const alpha = Math.min(0.96, (0.24 + 0.58 * level + (state.top ? 0.12 : 0)) * twinkle)
-    const size = i % 4 === 0 ? 2 : 1
-    const color = current === null
-      ? (state.top ? `rgba(240, 248, 255, ${alpha})` : `rgba(196, 224, 255, ${alpha})`)
-      : rgbaOf(lightenRgb(current, state.top ? 0.35 : 0.1 + 0.3 * level), alpha)
-    const dx = Math.min(width - size, x)
-    const dy = Math.min(height - size, y)
-    if (shape === 'circle') {
-      context.fillStyle = color
-      context.fillRect(dx, dy, size, size)
-    } else {
-      fillParticle(context, dx + size / 2, dy + size / 2, size === 2 ? 1.6 : 1.1, shape, symbol, color)
-    }
-  }
-
-  // Rising bubbles: the signature ambient motion of the neon capsule. They
-  // drift upward (and sideways on a slow sine) with a lit rim and a highlight
-  // so they read as bubbles rather than dust. Reduced motion pins them to t=0.
   const still = state.reducedMotion ? 0 : time
+  const speed = state.dragging ? 2.4 : 1.35
   const bubbles = Math.round(3 + 5 * level + (state.top ? 2 : 0))
   for (let i = 0; i < bubbles; i += 1) {
-    const radius = 1.1 + 2.6 * dustNoise(i, 21) + 1.1 * level
+    const radius = 1.2 + 2.7 * dustNoise(i, 21) + 1.2 * level
     const travel = height + radius * 2
     const base = dustNoise(i, 22) * travel
-    const rise = state.reducedMotion ? 0 : (still * 0.010 * (0.7 + dustNoise(i, 23) * 0.8 + level * 0.5)) % travel
-    const y = Math.max(radius, travel - ((base + rise) % travel) - radius)
-    const rawX = dustNoise(i, 24) * width + Math.sin(still * 0.0016 + i * 2.1) * 2.4
-    const x = Math.min(width - radius, Math.max(radius, rawX))
-    const twinkle = state.reducedMotion ? 0.8 : 0.55 + 0.45 * Math.sin(still * 0.0028 + i * 1.9)
-    const alpha = Math.min(0.8, (0.16 + 0.3 * level + (state.top ? 0.1 : 0)) * twinkle)
+    const rise = state.reducedMotion
+      ? 0
+      : (still * 0.010 * speed * (0.7 + dustNoise(i, 23) * 0.8 + level * 0.5)) % travel
+    const y = Math.max(radius, Math.min(height - radius, travel - ((base + rise) % travel) - radius))
+    const sway = state.reducedMotion ? 0 : Math.sin(still * 0.0016 * speed + i * 2.3) * 2.6
+    const x = Math.min(width - radius, Math.max(radius, dustNoise(i, 24) * width + sway))
+    const twinkle = state.reducedMotion ? 0.8 : 0.55 + 0.45 * Math.sin(still * 0.0028 * speed + i * 1.9)
+    const alpha = Math.min(0.86, (0.18 + 0.32 * level + (state.top ? 0.1 : 0)) * twinkle)
     const body = current === null
       ? `rgba(236, 246, 255, ${alpha * 0.18})`
       : rgbaOf(lightenRgb(current, 0.55), alpha * 0.18)
     const rim = current === null
-      ? `rgba(236, 246, 255, ${alpha * 0.9})`
-      : rgbaOf(lightenRgb(current, 0.5), alpha * 0.9)
+      ? (state.top ? `rgba(240, 248, 255, ${alpha * 0.92})` : `rgba(236, 246, 255, ${alpha * 0.9})`)
+      : rgbaOf(lightenRgb(current, state.top ? 0.35 : 0.1 + 0.3 * level), alpha * 0.9)
     context.beginPath()
     context.arc(x, y, radius, 0, Math.PI * 2)
     context.fillStyle = body
@@ -173,25 +154,63 @@ export function drawNeon(
     context.fillStyle = `rgba(255, 255, 255, ${alpha})`
     context.fill()
   }
+}
 
-  // Drifting four-point stars: a slower, larger sparkle layer above the dust.
+/**
+ * Layer 2 — stars: twinkling four-point sparkles drifting through the
+ * capsule. They pulse and glide on a slower cycle than the bubbles so the
+ * two elements stay visually distinct. `particleShape` can swap the sparkle
+ * for a diamond or the custom glyph; `circle` keeps the classic four-point
+ * star for this layer. Reduced motion pins the field to t=0.
+ */
+export function drawNeonStars(
+  context: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  time: number,
+  state: ThemeDrawState,
+): void {
+  if (!(width > 0) || !(height > 0)) return
+  const level = state.count <= 1 ? 0 : Math.min(1, Math.max(0, state.index / (state.count - 1)))
+  const current = state.palette === null || state.palette === undefined ? null : paletteRgbAt(state.palette, state.fraction)
+  const shapeInput = particleShapeOf(state)
+  const shape = shapeInput === 'circle' ? 'star4' : shapeInput
+  const symbol = particleSymbolOf(state)
+  const still = state.reducedMotion ? 0 : time
+  const speed = state.dragging ? 2.1 : 1.2
   const stars = Math.round(2 + 3 * level + (state.top ? 1 : 0))
   for (let i = 0; i < stars; i += 1) {
-    const x = Math.min(width - 2, Math.max(2, dustNoise(i, 31) * width + Math.sin(still * 0.0011 + i * 2.3) * 3))
+    const drift = state.reducedMotion ? 0 : Math.sin(still * 0.0012 * speed + i * 2.3) * 3.2
+    const x = Math.min(width - 2, Math.max(2, dustNoise(i, 31) * width + drift))
     const y = state.reducedMotion
       ? dustNoise(i, 32) * height
-      : ((dustNoise(i, 32) * height + still * 0.008 * (0.6 + level)) % height + height) % height
-    const pulse = state.reducedMotion ? 0.75 : 0.55 + 0.45 * Math.sin(still * 0.004 + i * 2.1)
+      : ((dustNoise(i, 32) * height + still * 0.008 * speed * (0.6 + dustNoise(i, 34) * 0.5 + level * 0.4)) % height + height) % height
+    const pulse = state.reducedMotion ? 0.78 : 0.55 + 0.45 * Math.sin(still * 0.0042 * speed + i * 2.1)
     const size = (1.4 + 2.2 * dustNoise(i, 33) + level) * pulse
     const alpha = Math.min(0.95, (0.35 + 0.5 * level + (state.top ? 0.1 : 0)) * pulse)
     const color = current === null
       ? `rgba(255, 250, 240, ${alpha})`
       : rgbaOf(lightenRgb(current, 0.65), alpha)
-    fillParticle(context, x, y, size, 'star4', '✦', color)
+    fillParticle(context, x, y, size, shape, symbol, color)
   }
 }
 
-/* ── Track surface ────────────────────────────────────────────────────── */
+/**
+ * Composite painter: clears once, then paints the two independent neon
+ * layers — bubbles first, stars above them (drawn in separate passes).
+ */
+export function drawNeon(
+  context: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  time: number,
+  state: ThemeDrawState,
+): void {
+  context.clearRect(0, 0, width, height)
+  if (!(width > 0) || !(height > 0)) return
+  drawNeonBubbles(context, width, height, time, state)
+  drawNeonStars(context, width, height, time, state)
+}
 
 export function NeonTrack({
   stops, shownIndex, count, pad, canvasRef, palette, ticks = 'lit',
