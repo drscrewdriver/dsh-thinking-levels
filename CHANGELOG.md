@@ -1,6 +1,28 @@
 # Changelog
 
+## 4.17.22 (2026-12-20)
 
+**思考档位设置面板修复：独立外观抽屉去重 · 默认收起**
+
+- fix(card): `SliderAppearanceCard` 新增 `embedded` 模式；作为独立「滑条外观」抽屉渲染时省略内部重复的标题、说明、上边距与分隔线，只保留抽屉头一份标题说明；抽屉默认收起，点击标题展开，设置页主卡保持紧凑。
+- 测试：`tests/appearance-card.spec.tsx` 更新为默认收起、点击展开/收起、`embedded` 内边距为 0 与 `FamilySettingsSection` 同级抽屉断言；全套门禁 typecheck 0、lint 0、vitest 43 文件 690 例全过、bdd:check 62/62、test:shadow 62、build 0。
+- 按 `next` 通道发布：`next`=4.17.22，`latest` 保持 4.17.1，`dsh-*` 线标签不随之移动，GitHub Release 不设 Latest 徽标。
+
+## 4.17.21 (2026-12-20)
+
+**滑条外观：霓虹胶囊动态气泡 · 漂移四角星**
+
+- feat(effort-slider): `neon` 主题新增常驻上升气泡与漂移四角星，档位越高越活跃；气泡与星点经 `ambient` 动画门控，在设置页预览舞台与拖动时播放，输入区静止时仍只画单帧，`prefers-reduced-motion` 冻结。
+- 测试：`tests/effort-slider-appearance.spec.tsx` 与 `tests/effort-slider-look.spec.tsx` 补齐气泡/星点绘制、粒子形状与 reduced-motion 断言；全套 vitest 43 文件 690 例全过。
+- 按 `next` 通道发布：`next`=4.17.21，`latest` 保持 4.17.1，`dsh-*` 线标签不随之移动。
+
+## 4.17.20 (2026-12-20)
+
+**输入区 effort 档位切换乐观更新**
+
+- fix(model-panel): `chooseEffort` 改为乐观更新：选中档位立即驱动滑块与 chip 更新并保持控件可用，不再等待 `directory.select` 返回；写入失败按序号回滚并弹出失败提示，切会话重置本地意图。
+- 测试：`tests/model-panel.spec.tsx` 新增选中即变、无白屏等待、失败回滚断言；全套 vitest 43 文件 690 例全过。
+- 按 `next` 通道发布：`next`=4.17.20，`latest` 保持 4.17.1，`dsh-*` 线标签不随之移动。
 
 ## 4.17.19 (2026-12-20)
 
