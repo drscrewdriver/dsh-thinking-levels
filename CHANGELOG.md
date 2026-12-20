@@ -1,5 +1,17 @@
 # Changelog
 
+## 4.17.25 (2026-12-20)
+
+**霓虹胶囊内容特效新增「流动白点」层（对齐 dsh-codex-effort-slider 的 High / Max 星尘横穿）**
+
+- feat(effort-slider): `themes/neon.tsx` 新增 `drawNeonDots`（`NEON_FLOW_DOT_COUNT=22`、`neonFlowEnergy`、`neonFlowSpeed`、`neonFlowDotCount`）：3px 白色圆点带柔光光晕，自右向左横穿胶囊的已填充区；能量按参考实现的位置斜率从 1/3 开始渐入（1/3 及以下为 0），Low 稀疏、High 约一半（14/22）、Max 22 颗全开；亮度/尺寸随档位上升，速度按 `min(2, max(0.55, 3×position−1))` 从 High 的 1× 提到 Max 的 2×，i%3 的点带微闪；位置为时间的纯函数，拖动不重排；reduced-motion 冻结为 t=0 静态帧。
+- feat(appearance): `SLIDER_CONTENT_FX` 扩为 `['bubbles','stars','dots']`；`dots` 默认可选不选中（默认仍是 4.17.23 的 `['bubbles','stars']`），可与气泡/星星任意叠加，空数组得到干净胶囊；`drawNeon` 依次绘制 dots（底层）→ bubbles → stars；仅 `sliderTheme: neon` 时生效，`data-content-fx` 反映活动层。`sliderParticleShape` 只换星星/特效形状，气泡与流动白点保持圆形；host 配置 schema 自动接受新枚举值。
+- feat(card): 霓虹内容区由两枚变三枚可叠加 checkbox（气泡 / 星星 / 流动白点），10 语新增 `appearance.contentFx.dots` 文案（中文「流动白点」/英文 Flowing dots 等）；`readonly` 禁用；恢复默认仍写回 `['bubbles','stars']`。
+- docs: `README.md` / `README.zh.md` 增补流动白点层的能量区间、数量、速度、与 `sliderParticleShape` 的边界说明；BDD 镜像重新生成（neon/locales/slider-appearance 3 份更新，62 总镜像）。
+- 测试：`tests/effort-slider-appearance.spec.tsx` 新增 drawNeonDots 用例（能量 0/0.25/0.625/1、数量 0/6/14/22、速度 0.55/1.25/2、仅已填充区可见、Max 更亮、time 右→左移动、reduced-motion 冻结、组合叠加 data-content-fx=bubbles stars dots）；`tests/slider-appearance.spec.ts`、`tests/config.spec.ts`、`tests/appearance-card.spec.tsx` 覆盖新枚举/归类/三枚 checkbox 写值/只读。
+- 验证：typecheck 0、lint 0、vitest 43 文件 697 例全过、bdd:check 62/62、test:shadow 62、build 0（`lib/client.js` 1,093,332 B）、check:version ok 4.17.25。
+- 按 `next` 通道发布：`next`=4.17.25，`latest` 保持 4.17.1，`dsh-*` 线标签不随之移动，GitHub Release 不设 Latest 徽标。
+
 ## 4.17.24 (2026-12-20)
 
 **霓虹胶囊内容特效可选叠加（气泡 / 星星）**

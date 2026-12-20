@@ -169,7 +169,7 @@ export declare const Config: z<Schemastery.ObjectS<NoInfer<{
     sliderModelRing: z<boolean, boolean, "volatile-defined">;
     sliderParticleShape: z<"custom" | "circle" | "diamond" | "star4", "custom" | "circle" | "diamond" | "star4", "volatile-defined">;
     sliderParticleSymbol: z<string, string, "volatile-defined">;
-    sliderContentFx: z<NoInfer<("bubbles" | "stars")[]>, NoInfer<("bubbles" | "stars")[]>, "volatile-defined">;
+    sliderContentFx: z<NoInfer<("bubbles" | "stars" | "dots")[]>, NoInfer<("bubbles" | "stars" | "dots")[]>, "volatile-defined">;
     defaultPricing: z<"off" | "custom" | "estimate" | "cn" | "global", "off" | "custom" | "estimate" | "cn" | "global", "volatile-defined">;
     models: z<import("@deepseek-ai/cosmokit").Dict<{
         vision?: boolean | null | undefined;
@@ -203,7 +203,7 @@ export declare const Config: z<Schemastery.ObjectS<NoInfer<{
     sliderModelRing: z<boolean, boolean, "volatile-defined">;
     sliderParticleShape: z<"custom" | "circle" | "diamond" | "star4", "custom" | "circle" | "diamond" | "star4", "volatile-defined">;
     sliderParticleSymbol: z<string, string, "volatile-defined">;
-    sliderContentFx: z<NoInfer<("bubbles" | "stars")[]>, NoInfer<("bubbles" | "stars")[]>, "volatile-defined">;
+    sliderContentFx: z<NoInfer<("bubbles" | "stars" | "dots")[]>, NoInfer<("bubbles" | "stars" | "dots")[]>, "volatile-defined">;
     defaultPricing: z<"off" | "custom" | "estimate" | "cn" | "global", "off" | "custom" | "estimate" | "cn" | "global", "volatile-defined">;
     models: z<import("@deepseek-ai/cosmokit").Dict<{
         vision?: boolean | null | undefined;
@@ -245,7 +245,7 @@ export declare const LegacyConfig: z<Schemastery.ObjectS<NoInfer<{
     sliderModelRing: z<boolean, boolean, "defined">;
     sliderParticleShape: z<"custom" | "circle" | "diamond" | "star4", "custom" | "circle" | "diamond" | "star4", "defined">;
     sliderParticleSymbol: z<string, string, "defined">;
-    sliderContentFx: z<("bubbles" | "stars")[], ("bubbles" | "stars")[], "defined">;
+    sliderContentFx: z<("bubbles" | "stars" | "dots")[], ("bubbles" | "stars" | "dots")[], "defined">;
     defaultPricing: z<"off" | "custom" | "estimate" | "cn" | "global", "off" | "custom" | "estimate" | "cn" | "global", "defined">;
     models: z<import("@deepseek-ai/cosmokit").Dict<{
         vision?: boolean | null | undefined;
@@ -279,7 +279,7 @@ export declare const LegacyConfig: z<Schemastery.ObjectS<NoInfer<{
     sliderModelRing: z<boolean, boolean, "defined">;
     sliderParticleShape: z<"custom" | "circle" | "diamond" | "star4", "custom" | "circle" | "diamond" | "star4", "defined">;
     sliderParticleSymbol: z<string, string, "defined">;
-    sliderContentFx: z<("bubbles" | "stars")[], ("bubbles" | "stars")[], "defined">;
+    sliderContentFx: z<("bubbles" | "stars" | "dots")[], ("bubbles" | "stars" | "dots")[], "defined">;
     defaultPricing: z<"off" | "custom" | "estimate" | "cn" | "global", "off" | "custom" | "estimate" | "cn" | "global", "defined">;
     models: z<import("@deepseek-ai/cosmokit").Dict<{
         vision?: boolean | null | undefined;

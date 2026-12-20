@@ -28,7 +28,7 @@ export declare const SLIDER_TICKS: readonly ["lit", "same", "hidden"];
 /** Particle silhouettes for effects and theme particles. */
 export declare const SLIDER_PARTICLE_SHAPES: readonly ["circle", "diamond", "star4", "custom"];
 /** Selectable inner content effects for the neon capsule (stackable, opt-out). */
-export declare const SLIDER_CONTENT_FX: readonly ["bubbles", "stars"];
+export declare const SLIDER_CONTENT_FX: readonly ["bubbles", "stars", "dots"];
 export type SliderThemeId = (typeof SLIDER_THEMES)[number];
 export type SliderEffectId = (typeof SLIDER_EFFECTS)[number];
 export type RunnerId = (typeof RUNNER_IDS)[number];
