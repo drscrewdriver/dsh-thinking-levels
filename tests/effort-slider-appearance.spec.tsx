@@ -46,11 +46,11 @@ function findAll(root: unknown, pred: (n: JsonNode) => boolean): JsonNode[] {
   return out
 }
 
-function renderSlider(thumb: Parameters<typeof EffortSlider>[0]['thumb'], theme?: Parameters<typeof EffortSlider>[0]['theme']) {
+function renderSlider(thumb: Parameters<typeof EffortSlider>[0]['thumb'], theme?: Parameters<typeof EffortSlider>[0]['theme'], appearance?: Parameters<typeof EffortSlider>[0]['appearance']) {
   let tree: ReturnType<typeof create> | undefined
   act(() => {
     tree = create(createElement(EffortSlider, {
-      stops: STOPS, value: 'low', thumb, theme, disabled: false, onCommit: () => {}, t,
+      stops: STOPS, value: 'low', thumb, theme, appearance, disabled: false, onCommit: () => {}, t,
     }))
   })
   const json = tree?.toJSON() as unknown as JsonNode
@@ -313,7 +313,7 @@ describe('effort-slider/themes: 主题轴注册与渲染', () => {
   })
 
   it('drawNeon 拆成独立气泡层与星星层：气泡上升、星星漂移闪烁；档位/顶档增多；reduced-motion 冻结；不再有像素星尘', () => {
-    function paintLayer(kind: 'all' | 'bubbles' | 'stars', index: number, top = false, time = 0, reducedMotion = true) {
+    function paintLayer(kind: 'all' | 'bubbles' | 'stars', index: number, top = false, time = 0, reducedMotion = true, contentFx?: readonly ('bubbles' | 'stars')[]) {
       const rects: { style: string }[] = []
       const fills: { style: string; arcs: number[][]; lines: number[] }[] = []
       const strokes: { style: string; arcs: number[][] }[] = []
@@ -336,6 +336,7 @@ describe('effort-slider/themes: 主题轴注册与渲染', () => {
       }
       const state: ThemeDrawState = {
         fraction: index / 4, index, count: 5, top, dragging: false, reducedMotion,
+        ...(contentFx === undefined ? {} : { contentFx }),
       }
       const context = ctx as unknown as CanvasRenderingContext2D
       if (kind === 'bubbles') drawNeonBubbles(context, 160, 24, time, state)
@@ -378,6 +379,29 @@ describe('effort-slider/themes: 主题轴注册与渲染', () => {
     expect(all.starFills).toHaveLength(4)
     expect(all.fills.length).toBe(highB.fills.length + highS.fills.length)
     expect(NEON_THEME.ambient).toBe(true)
+    // Selectable inner content: each layer can be the only one, or both stacked.
+    const onlyBubbles = paintLayer('all', 3, false, 0, true, ['bubbles'])
+    expect(onlyBubbles.bubbleRims).toHaveLength(highB.bubbleRims.length)
+    expect(onlyBubbles.starFills).toHaveLength(0)
+    const onlyStars = paintLayer('all', 3, false, 0, true, ['stars'])
+    expect(onlyStars.bubbleRims).toHaveLength(0)
+    expect(onlyStars.starFills).toHaveLength(highS.starFills.length)
+    const clear = paintLayer('all', 3, false, 0, true, [])
+    expect(clear.fills).toHaveLength(0)
+    expect(clear.strokes).toHaveLength(0)
+    // The slider root reflects the selection and stops its ambient loop when empty.
+    const both = renderSlider({ kind: 'runner', id: 'deepseek' }, 'neon')
+    expect(both.json.props['data-content-fx']).toBe('bubbles stars')
+    expect(both.json.props['data-motion']).toBe('live')
+    act(() => { both.tree?.unmount() })
+    const starsOnly = renderSlider({ kind: 'runner', id: 'deepseek' }, 'neon', { ...DEFAULT_APPEARANCE, sliderTheme: 'neon', sliderContentFx: ['stars'] })
+    expect(starsOnly.json.props['data-content-fx']).toBe('stars')
+    expect(starsOnly.json.props['data-motion']).toBe('live')
+    act(() => { starsOnly.tree?.unmount() })
+    const none = renderSlider({ kind: 'runner', id: 'deepseek' }, 'neon', { ...DEFAULT_APPEARANCE, sliderTheme: 'neon', sliderContentFx: [] })
+    expect(none.json.props['data-content-fx']).toBe('none')
+    expect(none.json.props['data-motion']).toBe('static')
+    act(() => { none.tree?.unmount() })
     // Reduced motion freezes both layers; live motion moves bubbles and stars.
     expect(paintLayer('bubbles', 2, false, 0, true).bubbleRims).toEqual(paintLayer('bubbles', 2, false, 9876, true).bubbleRims)
     expect(paintLayer('stars', 2, false, 0, true).warmStars).toEqual(paintLayer('stars', 2, false, 9876, true).warmStars)

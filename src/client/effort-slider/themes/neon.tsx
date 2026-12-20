@@ -16,6 +16,7 @@ import { TICK_CLASS, TRACK_B, TRACK_CLASS, TRACK_H, ZONE_CLASS } from '../geomet
 import type { SliderTheme, ThemeDrawState, ThemeTrackProps } from './types.ts'
 import { lightenRgb, paletteRgbAt, rgbaOf } from '../palette.ts'
 import { fillParticle, particleShapeOf, particleSymbolOf } from '../particles.ts'
+import { DEFAULT_CONTENT_FX } from '../../../slider-appearance.ts'
 
 export const NEON_THEME_ID = 'neon'
 const DUST = 'dsh-tl-neon-dust'
@@ -196,8 +197,10 @@ export function drawNeonStars(
 }
 
 /**
- * Composite painter: clears once, then paints the two independent neon
- * layers — bubbles first, stars above them (drawn in separate passes).
+ * Composite painter: clears once, then paints only the selected inner content
+ * layers — bubbles and/or stars, stacked in that order. The layer list comes
+ * from `state.contentFx` (an empty list paints a clean capsule); direct
+ * callers without the field keep the default of both layers.
  */
 export function drawNeon(
   context: CanvasRenderingContext2D,
@@ -208,8 +211,9 @@ export function drawNeon(
 ): void {
   context.clearRect(0, 0, width, height)
   if (!(width > 0) || !(height > 0)) return
-  drawNeonBubbles(context, width, height, time, state)
-  drawNeonStars(context, width, height, time, state)
+  const layers = state.contentFx ?? DEFAULT_CONTENT_FX
+  if (layers.includes('bubbles')) drawNeonBubbles(context, width, height, time, state)
+  if (layers.includes('stars')) drawNeonStars(context, width, height, time, state)
 }
 
 export function NeonTrack({

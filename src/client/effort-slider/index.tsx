@@ -33,7 +33,7 @@ import { EFFECT_CANVAS_STYLE, NOVA_DURATION_MS, resolveEffect } from './effects.
 import type { EffectDrawState } from './effects.ts'
 import type { ThumbSpec } from './thumbs.ts'
 import type { SliderAppearance, SliderEffectId, SliderThemeId } from '../../slider-appearance.ts'
-import { normalizeAppearance, paletteColorAt, resolveSliderPalette } from '../../slider-appearance.ts'
+import { DEFAULT_CONTENT_FX, normalizeAppearance, paletteColorAt, resolveSliderPalette } from '../../slider-appearance.ts'
 
 /** One ordered stop of the track (already run through `orderEffortsForSlider`). */
 export interface EffortStop {
@@ -142,7 +142,7 @@ export function EffortSlider({ stops, value, thumb, theme: themeId = 'radiation'
   // Live FX state for the canvas loop, immune to stale handler closures.
   const fxRef = useRef<EffectDrawState>({
     fraction: 0, index: 0, count: 0, top: false, dragging: false, reducedMotion: false, novaBurstAt: null, palette: null,
-    particleShape: 'circle', particleSymbol: '✦',
+    particleShape: 'circle', particleSymbol: '✦', contentFx: [...DEFAULT_CONTENT_FX],
   })
   // One-shot nova trigger: armed only after the slider has been seen below the
   // top stop, so mounting a menu that already sits on the top stop stays inert.
@@ -159,10 +159,12 @@ export function EffortSlider({ stops, value, thumb, theme: themeId = 'radiation'
   const Track = theme.Track
   const draggingNow = dragPos !== null
   // Ambient motion is opt-in: the settings preview stage always animates, a
-  // theme may declare `ambient` (neon does — its bubbles are part of the look),
-  // and any slider animates while dragged. The default radiation/effect=none
+  // theme may declare `ambient` (neon does — its selected content layers are
+  // part of the look) and only while at least one inner layer is selected, and
+  // any slider animates while dragged. The default radiation/effect=none
   // composer slider stays on one still frame.
   const themeAmbient = theme.ambient === true && theme.draw !== undefined && theme.animate
+    && (theme.id !== 'neon' || appearanceValue.sliderContentFx.length > 0)
   const motionLive = ambient || draggingNow || themeAmbient
 
   useEffect(() => {
@@ -291,6 +293,7 @@ export function EffortSlider({ stops, value, thumb, theme: themeId = 'radiation'
     palette: palette ?? null,
     particleShape: appearanceValue.sliderParticleShape,
     particleSymbol: appearanceValue.sliderParticleSymbol,
+    contentFx: appearanceValue.sliderContentFx,
   }
   const paletteCurrent = palette === null ? undefined : paletteColorAt(palette, shownFraction)
   const paletteStyle = (palette === null
@@ -373,6 +376,7 @@ export function EffortSlider({ stops, value, thumb, theme: themeId = 'radiation'
       data-palette={palette === null ? 'theme' : 'custom'}
       data-ticks={appearanceValue.sliderTicks}
       data-particle-shape={appearanceValue.sliderParticleShape}
+      data-content-fx={appearanceValue.sliderContentFx.length > 0 ? appearanceValue.sliderContentFx.join(' ') : 'none'}
       data-nova-armed={nova.armed ? '1' : '0'}
       data-nova-burst={novaBurst ? '1' : '0'}
       data-thumb={thumb.kind === 'runner' ? thumb.id : 'block'}

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
-  DEFAULT_APPEARANCE, DEFAULT_PALETTE, RUNNER_IDS, SLIDER_EFFECTS, SLIDER_PARTICLE_SHAPES, SLIDER_THEMES,
+  DEFAULT_APPEARANCE, DEFAULT_CONTENT_FX, DEFAULT_PALETTE, RUNNER_IDS, SLIDER_CONTENT_FX, SLIDER_EFFECTS, SLIDER_PARTICLE_SHAPES, SLIDER_THEMES,
   SLIDER_THUMBS, SLIDER_TICKS, isSliderEffectId, isSliderParticleShapeId, isSliderThemeId, isSliderThumbId,
-  isSliderTicksId, normalizeAppearance, normalizeParticleSymbol, normalizeSliderColor,
+  isSliderTicksId, normalizeAppearance, normalizeContentFx, normalizeParticleSymbol, normalizeSliderColor,
 } from '../src/slider-appearance.ts'
 
 describe('slider-appearance: 三轴常量与默认值', () => {
@@ -49,8 +49,23 @@ describe('slider-appearance: 三轴常量与默认值', () => {
       sliderModelRing: false,
       sliderParticleShape: 'circle',
       sliderParticleSymbol: '✦',
+      sliderContentFx: ['bubbles', 'stars'],
     })
-    expect(Object.keys(DEFAULT_APPEARANCE)).toHaveLength(10)
+    expect(Object.keys(DEFAULT_APPEARANCE)).toHaveLength(11)
+    expect([...SLIDER_CONTENT_FX]).toEqual(['bubbles', 'stars'])
+    expect(DEFAULT_CONTENT_FX).toEqual(['bubbles', 'stars'])
+  })
+
+  it('内容特效：气泡/星星可叠加多选；缺失回落默认两层，数组按注册序去重，显式空数组=两层全关', () => {
+    expect(normalizeContentFx(undefined)).toEqual(['bubbles', 'stars'])
+    expect(normalizeContentFx('bubbles')).toEqual(['bubbles', 'stars'])
+    expect(normalizeContentFx(['stars'])).toEqual(['stars'])
+    expect(normalizeContentFx(['stars', 'bubbles', 'stars', 'plasma'])).toEqual(['bubbles', 'stars'])
+    expect(normalizeContentFx([])).toEqual([])
+    expect(normalizeContentFx(['plasma'])).toEqual([])
+    expect(normalizeAppearance({ sliderContentFx: ['stars'] }).sliderContentFx).toEqual(['stars'])
+    expect(normalizeAppearance({ sliderContentFx: [] }).sliderContentFx).toEqual([])
+    expect(normalizeAppearance({ sliderContentFx: 'stars' }).sliderContentFx).toEqual(['bubbles', 'stars'])
   })
 })
 

@@ -2,7 +2,7 @@
 # @bdd-anchor: ThemeDrawState
 # @bdd-anchor: ThemeTrackProps
 # @bdd-anchor: SliderTheme
-# @bdd-hash: 7bd900bcc5b3
+# @bdd-hash: fad9a79b9da3
 
 Feature: client/effort-slider/themes/types
   作为本仓维护者

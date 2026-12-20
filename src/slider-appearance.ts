@@ -31,6 +31,8 @@ export const SLIDER_THUMBS = ['auto', 'block', ...RUNNER_IDS] as const
 export const SLIDER_TICKS = ['lit', 'same', 'hidden'] as const
 /** Particle silhouettes for effects and theme particles. */
 export const SLIDER_PARTICLE_SHAPES = ['circle', 'diamond', 'star4', 'custom'] as const
+/** Selectable inner content effects for the neon capsule (stackable, opt-out). */
+export const SLIDER_CONTENT_FX = ['bubbles', 'stars'] as const
 
 export type SliderThemeId = (typeof SLIDER_THEMES)[number]
 export type SliderEffectId = (typeof SLIDER_EFFECTS)[number]
@@ -38,6 +40,7 @@ export type RunnerId = (typeof RUNNER_IDS)[number]
 export type SliderThumbId = (typeof SLIDER_THUMBS)[number]
 export type SliderTicksId = (typeof SLIDER_TICKS)[number]
 export type SliderParticleShapeId = (typeof SLIDER_PARTICLE_SHAPES)[number]
+export type SliderContentFxId = (typeof SLIDER_CONTENT_FX)[number]
 
 /** The three-axis appearance setting plus the palette/ticks facet. */
 export interface SliderAppearance {
@@ -51,6 +54,8 @@ export interface SliderAppearance {
   sliderModelRing: boolean
   sliderParticleShape: SliderParticleShapeId
   sliderParticleSymbol: string
+  /** Stackable content effects inside the neon capsule (default both). */
+  sliderContentFx: SliderContentFxId[]
 }
 
 /** The seven palette-facet fields (all opt-in defaults). */
@@ -70,12 +75,16 @@ export const DEFAULT_PALETTE: SliderPaletteFields = {
   sliderParticleSymbol: '✦',
 }
 
+/** Default neon inner content: both bubbles and stars, as shipped in 4.17.23. */
+export const DEFAULT_CONTENT_FX: readonly SliderContentFxId[] = ['bubbles', 'stars']
+
 /** Defaults: current DeepSeek look (radiation track, no extra FX, auto thumb). */
 export const DEFAULT_APPEARANCE: SliderAppearance = {
   sliderTheme: 'radiation',
   sliderEffect: 'none',
   sliderThumb: 'auto',
   ...DEFAULT_PALETTE,
+  sliderContentFx: [...DEFAULT_CONTENT_FX],
 }
 
 /** One resolved three-stop palette (lowercase `#rrggbb`). */
@@ -111,6 +120,17 @@ export function isSliderTicksId(value: unknown): value is SliderTicksId {
 
 export function isSliderParticleShapeId(value: unknown): value is SliderParticleShapeId {
   return includes(SLIDER_PARTICLE_SHAPES, value)
+}
+
+/**
+ * Normalize the stackable neon content selection. Missing/non-array values
+ * fall back to the default (both layers); an array keeps only registered ids,
+ * deduplicated in canonical order, so an explicit `[]` turns both layers off.
+ */
+export function normalizeContentFx(value: unknown): SliderContentFxId[] {
+  if (!Array.isArray(value)) return [...DEFAULT_CONTENT_FX]
+  const chosen = new Set(value.filter((entry): entry is string => typeof entry === 'string'))
+  return SLIDER_CONTENT_FX.filter((id) => chosen.has(id))
 }
 
 /** Normalize one color field: only `#rrggbb` is accepted, stored lowercase; else ''. */
@@ -151,6 +171,7 @@ export function normalizeAppearance(value: unknown): SliderAppearance {
       ? record.sliderParticleShape
       : DEFAULT_APPEARANCE.sliderParticleShape,
     sliderParticleSymbol: normalizeParticleSymbol(record.sliderParticleSymbol),
+    sliderContentFx: normalizeContentFx(record.sliderContentFx),
   }
 }
 

@@ -62,8 +62,8 @@ import {
 import { describeSettings, readSection, readSectionOf, resolveNamespaceOf } from './settings-read.ts'
 import { registerThinkCommand, type ThinkCommandDeps } from './tui-command.ts'
 import {
-  DEFAULT_APPEARANCE, DEFAULT_PALETTE, SLIDER_EFFECTS, SLIDER_PARTICLE_SHAPES, SLIDER_THEMES, SLIDER_THUMBS, SLIDER_TICKS,
-  type SliderEffectId, type SliderParticleShapeId, type SliderThemeId, type SliderThumbId, type SliderTicksId,
+  DEFAULT_APPEARANCE, DEFAULT_CONTENT_FX, DEFAULT_PALETTE, SLIDER_CONTENT_FX, SLIDER_EFFECTS, SLIDER_PARTICLE_SHAPES, SLIDER_THEMES, SLIDER_THUMBS, SLIDER_TICKS,
+  type SliderContentFxId, type SliderEffectId, type SliderParticleShapeId, type SliderThemeId, type SliderThumbId, type SliderTicksId,
 } from './slider-appearance.ts'
 
 /** One configurer-confirmed capability override for a `provider/model` key. */
@@ -155,6 +155,8 @@ export interface ThinkingLevelsConfig {
   sliderParticleShape: SliderParticleShapeId | Volatile<SliderParticleShapeId>
   /** Glyph drawn when `sliderParticleShape` is `custom` (default `✦`). */
   sliderParticleSymbol: string | Volatile<string>
+  /** Stackable neon-capsule content effects (`bubbles`, `stars`); default both. */
+  sliderContentFx: SliderContentFxId[] | Volatile<SliderContentFxId[]>
   /** Configurer-confirmed capability overrides, keyed `provider/model`. */
   models: Record<string, ModelCapabilityOverride>
   /**
@@ -208,6 +210,7 @@ export const Config = z.object({
   sliderModelRing: z.boolean().default(DEFAULT_PALETTE.sliderModelRing).volatile(),
   sliderParticleShape: z.union([...SLIDER_PARTICLE_SHAPES]).default(DEFAULT_PALETTE.sliderParticleShape).volatile(),
   sliderParticleSymbol: z.string().default(DEFAULT_PALETTE.sliderParticleSymbol).volatile(),
+  sliderContentFx: z.array(z.union([...SLIDER_CONTENT_FX])).default([...DEFAULT_CONTENT_FX]).volatile(),
   defaultPricing: defaultPricingSchema.volatile(),
   models: modelsSchema,
 })
@@ -240,6 +243,7 @@ export const LegacyConfig = z.object({
   sliderModelRing: z.boolean().default(DEFAULT_PALETTE.sliderModelRing),
   sliderParticleShape: z.union([...SLIDER_PARTICLE_SHAPES]).default(DEFAULT_PALETTE.sliderParticleShape),
   sliderParticleSymbol: z.string().default(DEFAULT_PALETTE.sliderParticleSymbol),
+  sliderContentFx: z.array(z.union([...SLIDER_CONTENT_FX])).default([...DEFAULT_CONTENT_FX]),
   defaultPricing: defaultPricingSchema,
   models: modelsSchema,
 })
@@ -311,6 +315,7 @@ interface LiveConfig {
   sliderModelRing: boolean
   sliderParticleShape: SliderParticleShapeId
   sliderParticleSymbol: string
+  sliderContentFx: SliderContentFxId[]
   defaultPricing: PricingPolicy
   models: Record<string, ModelCapabilityOverride>
 }
@@ -343,6 +348,7 @@ function resolveLiveConfig(config: ThinkingLevelsConfig): LiveConfig {
     sliderModelRing: readVolatile(config.sliderModelRing, DEFAULT_PALETTE.sliderModelRing),
     sliderParticleShape: readVolatile(config.sliderParticleShape, DEFAULT_PALETTE.sliderParticleShape),
     sliderParticleSymbol: readVolatile(config.sliderParticleSymbol, DEFAULT_PALETTE.sliderParticleSymbol),
+    sliderContentFx: readVolatile(config.sliderContentFx, [...DEFAULT_CONTENT_FX]),
     defaultPricing: readVolatile(config.defaultPricing, 'estimate'),
     models: config.models,
   }

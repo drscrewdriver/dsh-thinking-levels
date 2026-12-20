@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Volatile } from '@deepseek-ai/cosmokit'
 import { Config, DEFAULT_CONFIG, LegacyConfig, installLegacySection, readVolatile } from '../src/index.ts'
-import { DEFAULT_APPEARANCE, DEFAULT_PALETTE, RUNNER_IDS, SLIDER_EFFECTS, SLIDER_PARTICLE_SHAPES, SLIDER_THEMES, SLIDER_THUMBS, SLIDER_TICKS } from '../src/slider-appearance.ts'
+import { DEFAULT_APPEARANCE, DEFAULT_CONTENT_FX, DEFAULT_PALETTE, RUNNER_IDS, SLIDER_CONTENT_FX, SLIDER_EFFECTS, SLIDER_PARTICLE_SHAPES, SLIDER_THEMES, SLIDER_THUMBS, SLIDER_TICKS } from '../src/slider-appearance.ts'
 
 /** Partial configs ride the wire untrusted; type level only sees full ones. */
 const asConfig = (patch: Record<string, unknown>) => patch as never
@@ -93,7 +93,7 @@ describe('plugin config schema', () => {
 
 describe('slider appearance config axes (RS-2)', () => {
   it('默认值三轴：radiation / none / auto（Config 与 DEFAULT_CONFIG / DEFAULT_APPEARANCE 同源）', () => {
-    expect(DEFAULT_APPEARANCE).toEqual({ sliderTheme: 'radiation', sliderEffect: 'none', sliderThumb: 'auto', ...DEFAULT_PALETTE })
+    expect(DEFAULT_APPEARANCE).toEqual({ sliderTheme: 'radiation', sliderEffect: 'none', sliderThumb: 'auto', ...DEFAULT_PALETTE, sliderContentFx: [...DEFAULT_CONTENT_FX] })
     const parsed = Config(asConfig({}))
     expect(readVolatile(asField<string>(parsed.sliderTheme), '?')).toBe('radiation')
     expect(readVolatile(asField<string>(parsed.sliderEffect), '?')).toBe('none')
@@ -148,6 +148,33 @@ describe('slider appearance config axes (RS-2)', () => {
     expect(() => LegacyConfig(asConfig({ sliderThumb: 'robot' }))).toThrow()
   })
 })
+describe('slider neon content effects config field (4.17.24)', () => {
+  it('默认两层全开；Config 为 volatile ref、LegacyConfig 为普通数组，读回原值', () => {
+    expect([...SLIDER_CONTENT_FX]).toEqual(['bubbles', 'stars'])
+    expect(DEFAULT_CONTENT_FX).toEqual(['bubbles', 'stars'])
+    const parsed = Config(asConfig({}))
+    const field = parsed.sliderContentFx
+    expect(typeof field).toBe('object')
+    expect(typeof (field as { get?: unknown }).get).toBe('function')
+    expect(readVolatile(asField<string[]>(field), [] as string[])).toEqual(['bubbles', 'stars'])
+    expect(DEFAULT_CONFIG.sliderContentFx).toEqual(['bubbles', 'stars'])
+    const legacy = LegacyConfig(asConfig({}))
+    expect(Array.isArray(legacy.sliderContentFx)).toBe(true)
+    expect(legacy.sliderContentFx).toEqual(['bubbles', 'stars'])
+  })
+
+  it('可只选气泡、只选星星、两者叠加或清空；非法元素被 schema 拒绝', () => {
+    for (const value of [['bubbles'], ['stars'], ['bubbles', 'stars'], []]) {
+      expect(readVolatile(asField<string[]>(Config(asConfig({ sliderContentFx: value })).sliderContentFx), [] as string[])).toEqual(value)
+      expect(LegacyConfig(asConfig({ sliderContentFx: value })).sliderContentFx).toEqual(value)
+    }
+    for (const bad of [['plasma'], ['bubbles', 'plasma'], 'bubbles', 1, true]) {
+      expect(() => Config(asConfig({ sliderContentFx: bad })), 'config ' + JSON.stringify(bad)).toThrow()
+      expect(() => LegacyConfig(asConfig({ sliderContentFx: bad })), 'legacy ' + JSON.stringify(bad)).toThrow()
+    }
+  })
+})
+
 describe('legacy settings install predicate (≤0.1.6 imperative face)', () => {
   /** Minimal ctx stub: captures inject deps, invokes the callback with the given scope object. */
   function stubCtx(settingsService: unknown): { ctx: unknown; registered: string[]; deps: string[][] } {

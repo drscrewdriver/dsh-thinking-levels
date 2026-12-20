@@ -5,7 +5,7 @@
 # @bdd-anchor: SLIDER_THUMBS
 # @bdd-anchor: SLIDER_TICKS
 # @bdd-anchor: SLIDER_PARTICLE_SHAPES
-# @bdd-hash: 680a6d7616bd
+# @bdd-hash: 69c229d594e1
 
 Feature: slider-appearance
   作为本仓维护者
