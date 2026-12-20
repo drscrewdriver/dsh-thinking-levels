@@ -33,6 +33,9 @@ export interface SliderAppearanceCardProps {
   readonly: boolean
   /** Locale copy thunk. */
   t: (key: string) => string
+  /** True inside the standalone appearance drawer: the drawer header already
+   *  carries the title/hint separator, so the card omits its own chrome. */
+  embedded?: boolean
 }
 
 type ColorField = 'sliderColorStart' | 'sliderColorMid' | 'sliderColorMax'
@@ -63,6 +66,13 @@ const sectionStyle: CSSProperties = {
   display: 'flex',
   flexDirection: 'column',
   gap: '8px',
+}
+/** Inside the standalone drawer the header supplies the top chrome already. */
+const embeddedSectionStyle: CSSProperties = {
+  ...sectionStyle,
+  marginTop: 0,
+  paddingTop: 0,
+  borderTop: 'none',
 }
 const titleStyle: CSSProperties = {
   margin: 0,
@@ -150,7 +160,7 @@ function eventValue(event: unknown): string {
  * The slider appearance group (preview + theme/effect/thumb pickers + the
  * palette and ticks group + reset buttons).
  */
-export function SliderAppearanceCard({ value, write, writeMany, readonly, t }: SliderAppearanceCardProps): JSX.Element {
+export function SliderAppearanceCard({ value, write, writeMany, readonly, t, embedded = false }: SliderAppearanceCardProps): JSX.Element {
   const appearance = sliderAppearanceOf(value)
   const [replayKey, setReplayKey] = useState(0)
   const [hexDraft, setHexDraft] = useState<Record<ColorField, string>>({
@@ -184,11 +194,13 @@ export function SliderAppearanceCard({ value, write, writeMany, readonly, t }: S
     applyReset(PALETTE_RESET_FIELDS.map((field) => ({ field, value: DEFAULT_PALETTE[field] })))
   }
   return (
-    <section data-appearance-card="slider" aria-label={t('appearance.title')} style={sectionStyle}>
-      <div>
-        <p style={titleStyle}>{t('appearance.title')}</p>
-        <p style={hintStyle}>{t('appearance.hint')}</p>
-      </div>
+    <section data-appearance-card="slider" aria-label={t('appearance.title')} style={embedded ? embeddedSectionStyle : sectionStyle}>
+      {!embedded && (
+        <div>
+          <p style={titleStyle}>{t('appearance.title')}</p>
+          <p style={hintStyle}>{t('appearance.hint')}</p>
+        </div>
+      )}
       <div style={previewRowStyle}>
         <div style={{ flex: '1 1 auto', minWidth: 0 }}>
           <SliderPreview

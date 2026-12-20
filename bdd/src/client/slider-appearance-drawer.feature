@@ -1,7 +1,7 @@
 # @bdd-source: src/client/slider-appearance-drawer.tsx
 # @bdd-anchor: SliderAppearanceDrawerProps
 # @bdd-anchor: SliderAppearanceDrawer
-# @bdd-hash: 997dbb45fa7d
+# @bdd-hash: 4aa64fb962b1
 
 Feature: client/slider-appearance-drawer
   作为本仓维护者

@@ -276,7 +276,7 @@ describe('SliderAppearanceDrawer 接线：特效与滑块选择器', () => {
       unset: () => Promise.resolve(true),
     }
     let tree = freshTree()
-    act(() => { tree = makeTree(createElement(SliderAppearanceDrawer as never, { t, scope: tlScope, piAiScope } as never)) })
+    act(() => { tree = makeTree(createElement(SliderAppearanceDrawer as never, { t, scope: tlScope, piAiScope, initialOpen: true } as never)) })
     return { tree, writes, json: tree.toJSON() }
   }
 
@@ -316,7 +316,7 @@ describe('SliderAppearanceDrawer 接线：滑条外观组', () => {
     }
     let tree = freshTree()
     act(() => {
-      tree = makeTree(createElement(SliderAppearanceDrawer as never, { t, scope: tlScope, piAiScope } as never))
+      tree = makeTree(createElement(SliderAppearanceDrawer as never, { t, scope: tlScope, piAiScope, initialOpen: true } as never))
     })
     return { tree, writes, json: tree.toJSON() }
   }
@@ -358,7 +358,7 @@ describe('SliderAppearanceDrawer 接线：滑条外观组', () => {
       unset: () => Promise.resolve(true),
     }
     let tree = freshTree()
-    act(() => { tree = makeTree(createElement(SliderAppearanceDrawer as never, { t, scope: tlScope, piAiScope } as never)) })
+    act(() => { tree = makeTree(createElement(SliderAppearanceDrawer as never, { t, scope: tlScope, piAiScope, initialOpen: true } as never)) })
     const json = tree.toJSON() as Node
     const radios = findAll(json, (n) => n.props.role === 'radio')
     expect(radios.length).toBeGreaterThanOrEqual(4)
@@ -556,7 +556,7 @@ describe('SliderAppearanceDrawer 接线：配色与刻度（RS-16）', () => {
       unset: () => Promise.resolve(true),
     }
     let tree = freshTree()
-    act(() => { tree = makeTree(createElement(SliderAppearanceDrawer as never, { t, scope: tlScope, piAiScope } as never)) })
+    act(() => { tree = makeTree(createElement(SliderAppearanceDrawer as never, { t, scope: tlScope, piAiScope, initialOpen: true } as never)) })
     return { tree, writes }
   }
   const byProp = (root: unknown, prop: string, value?: unknown) =>
@@ -634,7 +634,7 @@ describe('SliderAppearanceDrawer 接线：恢复默认串行写宿主', () => {
     const piSnap = { status: 'ready', value: { mode: 'host', providers: {} }, revision: 1, writable: true, base: {}, user: {}, mode: 'host' }
     const piAiScope = { getSnapshot: () => piSnap, subscribe: () => () => {}, set: () => Promise.resolve(true), unset: () => Promise.resolve(true) }
     let tree = freshTree()
-    act(() => { tree = makeTree(createElement(SliderAppearanceDrawer as never, { t, scope: tlScope, piAiScope } as never)) })
+    act(() => { tree = makeTree(createElement(SliderAppearanceDrawer as never, { t, scope: tlScope, piAiScope, initialOpen: true } as never)) })
     const reset = findAll(tree.toJSON(), (n) => n.props['data-appearance-reset'] !== undefined)[0]
     act(() => { (reset?.props['onClick'] as () => void)() })
     // Optimistic overlay shows the reset look immediately; only the first host write has been issued.
@@ -665,22 +665,24 @@ describe('SliderAppearanceDrawer: 独立可折叠抽屉', () => {
   const toggleOf = (root: unknown) => findAll(root, (n) => n.props['data-appearance-drawer-toggle'] !== undefined)[0]
   const cardsOf = (root: unknown) => findAll(root, (n) => n.props['data-appearance-card'] === 'slider')
 
-  it('默认展开：aria-expanded=true 且可见外观卡；点击标题收起后内容消失，再点恢复', () => {
+  it('默认收起：aria-expanded=false 无外观卡；点击标题展开后嵌入卡片（无重复标题/分隔线），再点收起', () => {
     const { scope } = makeScope({ sliderTheme: 'neon' })
     let tree = freshTree()
     act(() => { tree = makeTree(createElement(SliderAppearanceDrawer as never, { t, scope } as never)) })
     let json = tree.toJSON() as Node
     expect(findAll(json, (n) => n.props['data-appearance-drawer'] !== undefined)).toHaveLength(1)
+    expect(toggleOf(json)?.props['aria-expanded']).toBe(false)
+    expect(cardsOf(json)).toHaveLength(0)
+    act(() => { (toggleOf(json)?.props['onClick'] as () => void)() })
+    json = tree.toJSON() as Node
     expect(toggleOf(json)?.props['aria-expanded']).toBe(true)
     expect(cardsOf(json)).toHaveLength(1)
+    expect(cardsOf(json)[0]?.props.style).toMatchObject({ marginTop: 0, paddingTop: 0, borderTop: 'none' })
     expect(findAll(json, (n) => n.props.role === 'slider')[0]?.props['data-theme']).toBe('neon')
     act(() => { (toggleOf(json)?.props['onClick'] as () => void)() })
     json = tree.toJSON() as Node
     expect(toggleOf(json)?.props['aria-expanded']).toBe(false)
     expect(cardsOf(json)).toHaveLength(0)
-    act(() => { (toggleOf(json)?.props['onClick'] as () => void)() })
-    json = tree.toJSON() as Node
-    expect(cardsOf(json)).toHaveLength(1)
     act(() => { tree.unmount() })
   })
 
@@ -699,8 +701,14 @@ describe('SliderAppearanceDrawer: 独立可折叠抽屉', () => {
     act(() => { familyTree = makeTree(createElement(FamilySettingsSection as never, { t, scope, piAiScope } as never)) })
     const familyJson = familyTree.toJSON() as Node
     expect(findAll(familyJson, (n) => n.props['data-appearance-drawer'] !== undefined)).toHaveLength(1)
-    expect(cardsOf(familyJson)).toHaveLength(1)
-    expect(findAll(familyJson, (n) => n.props['data-appearance-drawer-toggle'] !== undefined)).toHaveLength(1)
+    expect(cardsOf(familyJson)).toHaveLength(0)
+    const toggle = findAll(familyJson, (n) => n.props['data-appearance-drawer-toggle'] !== undefined)
+    expect(toggle).toHaveLength(1)
+    expect(toggle[0]?.props['aria-expanded']).toBe(false)
+    act(() => { (toggle[0]?.props['onClick'] as () => void)() })
+    const opened = familyTree.toJSON() as Node
+    expect(cardsOf(opened)).toHaveLength(1)
+    expect(cardsOf(opened)[0]?.props.style).toMatchObject({ marginTop: 0, paddingTop: 0, borderTop: 'none' })
     act(() => { familyTree.unmount() })
   })
 })

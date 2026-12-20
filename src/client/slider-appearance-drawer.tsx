@@ -15,7 +15,8 @@ export interface SliderAppearanceDrawerProps {
   scope: SettingsScope<unknown>
   /** Locale copy thunk. */
   t: (key: string) => string
-  /** Start expanded (matches the other card drawers on the settings page). */
+  /** Start expanded; the settings-page drawer defaults to collapsed so the
+   *  main thinking-levels card stays the primary surface. */
   initialOpen?: boolean
 }
 
@@ -46,7 +47,7 @@ const descStyle: CSSProperties = { color: 'var(--dsw-alias-label-tertiary, rgba(
  * Standalone 「滑条外观」 drawer: a collapsed-by-click disclosure whose body is
  * the controlled SliderAppearanceCard wired to the live tlScope snapshot.
  */
-export function SliderAppearanceDrawer({ scope, t, initialOpen = true }: SliderAppearanceDrawerProps): JSX.Element {
+export function SliderAppearanceDrawer({ scope, t, initialOpen = false }: SliderAppearanceDrawerProps): JSX.Element {
   const [open, setOpen] = useState(initialOpen)
   const subscribe = useCallback((listener: () => void) => scope.subscribe(listener), [scope])
   const getSnapshot = useCallback(() => scope.getSnapshot(), [scope])
@@ -124,6 +125,7 @@ export function SliderAppearanceDrawer({ scope, t, initialOpen = true }: SliderA
                   writeMany={writeMany}
                   readonly={readonly}
                   t={t}
+                  embedded
                 />
               )}
             {writeError !== null && (
