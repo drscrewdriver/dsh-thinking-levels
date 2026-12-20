@@ -4,7 +4,7 @@
 # @bdd-anchor: drawNeon
 # @bdd-anchor: NeonTrack
 # @bdd-anchor: NEON_THEME
-# @bdd-hash: fcb188aa018c
+# @bdd-hash: ee8927df054d
 
 Feature: client/effort-slider/themes/neon
   作为本仓维护者

@@ -76,6 +76,12 @@ export interface SliderTheme {
   ) => void
   /** true = run a rAF loop while mounted (unless reduced motion). */
   animate: boolean
+  /**
+   * true = this theme's ambient motion is part of its identity when picked:
+   * the real composer slider keeps animating even at rest (explicit opt-in via
+   * the theme card), instead of staying on a single static frame.
+   */
+  ambient?: boolean
   /** Theme representative colors borrowed when a custom stop is left empty. */
   palette: ThemePalette
 }

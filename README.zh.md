@@ -97,7 +97,8 @@ config:
 
 默认 `radiation` + `none` + `auto`、三段颜色为空字符串、`lit`、`false`、`circle`、`'✦'`；未知枚举、非法 hex 或非布尔彩环开关会被 schema 拒绝，旧快照缺失/未知字段逐字段回落默认。
 
-- **轨道主题**（`sliderTheme`）：`radiation` 辐射（原样迁移，像素级不变）、`mosaic` 粒子墙（点亮格 + 激光点阵）、`neon` 霓虹胶囊（平涂胶囊 + 满档软擦除）、`harness` 深海光链（节点光链 + 满档甩浪）。主题只换轨道绘制，不改 stops 数量/顺序/提交语义。
+- **轨道主题**（`sliderTheme`）：`radiation` 辐射（原样迁移，像素级不变）、`mosaic` 粒子墙（点亮格 + 激光点阵）、`neon` 霓虹胶囊（平涂胶囊 + 满档软擦除 + 上升气泡与漂移四角星）、`harness` 深海光链（节点光链 + 满档甩浪）。主题只换轨道绘制，不改 stops 数量/顺序/提交语义。
+- **常驻动效**：默认 `radiation` + `none` 的输入区滑条静止时只画单帧，拖动时才动；主题可以自带常驻动效——显式选择 `neon` 后胶囊内的气泡与星场会持续上浮/漂移；设置页的预览舞台始终播放动效用于展示。
 - **特效**（`sliderEffect`）：`none` 无特效（不渲染特效层、不启动额外 rAF）、`stardust` 常驻星尘、`nova` 星爆（只在「非顶档 → 顶档」触发一次，已在顶档打开不触发）、`aurora` 极光（常驻星尘上叠一次满档星爆）。主题与特效共用一条 rAF；`prefers-reduced-motion: reduce` 下只画静态帧。
 - **滑块**（`sliderThumb`）：`auto` 自动匹配模型家族（9 个家族 runner：deepseek / openai / claude / gemini / grok / kimi / glm / qwen / minimax，provider 别名同样生效，如 `anthropic`→claude、`z.ai`→glm、`dashscope`→qwen、`minimax-cn`→minimax；未知模型回落方块滑块）、`block` 方块滑块（纯几何方块，对所有模型行生效，也是未知家族的回落）、或显式钉住 10 个 runner 之一（`deepseek-winter` 仅显式可选）。DeepSeek 默认 runner 仍是 8 帧鲸鱼娘；其余 runner 为 16 帧精灵条，每张内联 data URL ≤ 45 KB。原先非 DeepSeek 模型在 `auto` 下显示白色圆钮，现在得到家族 runner；`block` 是回落，也可对任意模型行显式钉住。
 - **三档调色**（`sliderColorStart` / `sliderColorMid` / `sliderColorMax`）：每段可为空（默认，跟随当前主题内置代表色）或小写 `#rrggbb`。任一段自定义后，未设的段借用当前主题的代表色，合成连续三段色带（起始 → 中段 → 最高档，RGB 分段线性插值）；解析出的当前色随拇指所在档位变化（`paletteColorAt(palette, fraction)`），拖动时四个轨道主题（radiation 填充/高光/粒子、mosaic 点亮格、neon 胶囊/星尘、harness 节点光链/波峰）以及 stardust / nova / aurora 特效都会跟着变色；三段全空时保留各主题原有硬编码绘制，默认观感不变。

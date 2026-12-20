@@ -139,6 +139,56 @@ export function drawNeon(
       fillParticle(context, dx + size / 2, dy + size / 2, size === 2 ? 1.6 : 1.1, shape, symbol, color)
     }
   }
+
+  // Rising bubbles: the signature ambient motion of the neon capsule. They
+  // drift upward (and sideways on a slow sine) with a lit rim and a highlight
+  // so they read as bubbles rather than dust. Reduced motion pins them to t=0.
+  const still = state.reducedMotion ? 0 : time
+  const bubbles = Math.round(3 + 5 * level + (state.top ? 2 : 0))
+  for (let i = 0; i < bubbles; i += 1) {
+    const radius = 1.1 + 2.6 * dustNoise(i, 21) + 1.1 * level
+    const travel = height + radius * 2
+    const base = dustNoise(i, 22) * travel
+    const rise = state.reducedMotion ? 0 : (still * 0.010 * (0.7 + dustNoise(i, 23) * 0.8 + level * 0.5)) % travel
+    const y = Math.max(radius, travel - ((base + rise) % travel) - radius)
+    const rawX = dustNoise(i, 24) * width + Math.sin(still * 0.0016 + i * 2.1) * 2.4
+    const x = Math.min(width - radius, Math.max(radius, rawX))
+    const twinkle = state.reducedMotion ? 0.8 : 0.55 + 0.45 * Math.sin(still * 0.0028 + i * 1.9)
+    const alpha = Math.min(0.8, (0.16 + 0.3 * level + (state.top ? 0.1 : 0)) * twinkle)
+    const body = current === null
+      ? `rgba(236, 246, 255, ${alpha * 0.18})`
+      : rgbaOf(lightenRgb(current, 0.55), alpha * 0.18)
+    const rim = current === null
+      ? `rgba(236, 246, 255, ${alpha * 0.9})`
+      : rgbaOf(lightenRgb(current, 0.5), alpha * 0.9)
+    context.beginPath()
+    context.arc(x, y, radius, 0, Math.PI * 2)
+    context.fillStyle = body
+    context.fill()
+    context.strokeStyle = rim
+    context.lineWidth = 1
+    context.stroke()
+    context.beginPath()
+    context.arc(x - radius * 0.3, y - radius * 0.3, Math.max(0.5, radius * 0.22), 0, Math.PI * 2)
+    context.fillStyle = `rgba(255, 255, 255, ${alpha})`
+    context.fill()
+  }
+
+  // Drifting four-point stars: a slower, larger sparkle layer above the dust.
+  const stars = Math.round(2 + 3 * level + (state.top ? 1 : 0))
+  for (let i = 0; i < stars; i += 1) {
+    const x = Math.min(width - 2, Math.max(2, dustNoise(i, 31) * width + Math.sin(still * 0.0011 + i * 2.3) * 3))
+    const y = state.reducedMotion
+      ? dustNoise(i, 32) * height
+      : ((dustNoise(i, 32) * height + still * 0.008 * (0.6 + level)) % height + height) % height
+    const pulse = state.reducedMotion ? 0.75 : 0.55 + 0.45 * Math.sin(still * 0.004 + i * 2.1)
+    const size = (1.4 + 2.2 * dustNoise(i, 33) + level) * pulse
+    const alpha = Math.min(0.95, (0.35 + 0.5 * level + (state.top ? 0.1 : 0)) * pulse)
+    const color = current === null
+      ? `rgba(255, 250, 240, ${alpha})`
+      : rgbaOf(lightenRgb(current, 0.65), alpha)
+    fillParticle(context, x, y, size, 'star4', '✦', color)
+  }
 }
 
 /* ── Track surface ────────────────────────────────────────────────────── */
@@ -204,4 +254,6 @@ export const NEON_THEME: SliderTheme = {
   Track: NeonTrack,
   draw: drawNeon,
   animate: true,
+  // Picking neon is the explicit opt-in for its ambient bubbles/starfield.
+  ambient: true,
 }

@@ -158,10 +158,12 @@ export function EffortSlider({ stops, value, thumb, theme: themeId = 'radiation'
   const palette = resolveSliderPalette(theme.palette, appearanceValue)
   const Track = theme.Track
   const draggingNow = dragPos !== null
-  // Ambient motion is opt-in (the settings preview stage). The real composer
-  // slider stays still at rest — whatever theme/effect is configured — and only
-  // animates while the user drags (or while a triggered nova burst is playing).
-  const motionLive = ambient || draggingNow
+  // Ambient motion is opt-in: the settings preview stage always animates, a
+  // theme may declare `ambient` (neon does — its bubbles are part of the look),
+  // and any slider animates while dragged. The default radiation/effect=none
+  // composer slider stays on one still frame.
+  const themeAmbient = theme.ambient === true && theme.draw !== undefined && theme.animate
+  const motionLive = ambient || draggingNow || themeAmbient
 
   useEffect(() => {
     redrawRef.current?.()
@@ -217,7 +219,7 @@ export function EffortSlider({ stops, value, thumb, theme: themeId = 'radiation'
       draw(time)
       const burst = novaRef.current.burstAt
       const burstAlive = burst !== null && time - burst < NOVA_DURATION_MS
-      if (ambient || draggingNow || burstAlive) frame = window.requestAnimationFrame(loop)
+      if (ambient || draggingNow || themeAmbient || burstAlive) frame = window.requestAnimationFrame(loop)
     }
     const redraw = (): void => {
       draw()

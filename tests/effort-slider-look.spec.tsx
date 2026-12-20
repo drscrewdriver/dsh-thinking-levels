@@ -300,8 +300,11 @@ describe('effort-slider/particles: 四形状作用于特效与主题粒子', () 
     const star = record(drawNeon, { ...base, particleShape: 'star4' })
     expect(star.rects).toBe(0)
     expect(star.texts).toHaveLength(0)
-    // star4 path: moveTo + 7 lineTo => 16 numbers.
-    expect(star.fills.filter((f) => f.lines.length === 16 && f.arcs.length === 0)).toHaveLength(29)
+    // star4 dust path: moveTo + 7 lineTo => 16 numbers. New neon star
+    // sparkles also use star4 but carry the warm sparkle tint.
+    expect(star.fills.filter((f) => f.lines.length === 16 && f.arcs.length === 0
+      && f.style.startsWith('rgba(196, 224, 255'))).toHaveLength(29)
+    expect(star.fills.filter((f) => f.style.startsWith('rgba(255, 250, 240'))).toHaveLength(4)
   })
 
   it('harness 满档波峰飞溅光点：circle 保持像素点；custom/star4 用所选形状', () => {
