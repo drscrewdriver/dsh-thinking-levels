@@ -566,7 +566,10 @@ export function ModelPanel({
    * cannot tell a persisted `auto` pending from a scheduler-resolved wire
    * level apart; a local pick can, so it wins whenever it exists.
    */
-  const selectedEffortRef = useRef<string | undefined>(undefined)
+  const [selectedEffort, setSelectedEffort] = useState<string | undefined>(undefined)
+  // Monotone guard for optimistic effort picks: a slow failed older write must
+  // never roll back a newer pick the user already sees on screen.
+  const effortSeqRef = useRef(0)
 
   const [open, setOpen] = useState(false)
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set())
@@ -593,7 +596,10 @@ export function ModelPanel({
   }, [directory, open])
 
   // Intent is per-session: a new conversation starts with no local pick.
-  useEffect(() => { selectedEffortRef.current = undefined }, [sessionId])
+  useEffect(() => {
+    effortSeqRef.current += 1
+    setSelectedEffort(undefined)
+  }, [sessionId])
 
   const close = useCallback((): void => {
     setOpen(false)
@@ -776,14 +782,26 @@ export function ModelPanel({
       .catch(() => { setBusy(false) })
   }
 
-  /** Commit one model line's reasoning effort; empty string = provider default (omit the field). */
+  /**
+   * Commit one model line's reasoning effort; empty string = provider default
+   * (omit the field). The slider/chip update optimistically and stay enabled:
+   * `directory.select` is a background confirmation, not a blocking modal
+   * operation. A failed write rolls the local intent back (unless a newer pick
+   * already won) and surfaces the panel toast.
+   */
   const chooseEffort = (provider: string, model: string, effort: string): void => {
     if (busy || directory === undefined) return
-    setBusy(true)
-    selectedEffortRef.current = effort === '' ? undefined : effort
+    const next = effort === '' ? undefined : effort
+    const previous = selectedEffort
+    setSelectedEffort(next)
+    effortSeqRef.current += 1
+    const seq = effortSeqRef.current
     directory.select({ provider, model, ...(effort === '' ? {} : { reasoningEffort: effort }) })
-      .then(() => { setBusy(false) })
-      .catch(() => { setBusy(false) })
+      .catch(() => {
+        if (effortSeqRef.current !== seq) return
+        setSelectedEffort(previous)
+        reportFailure(`${t('panel.team.failed')}${effortName(next ?? previous ?? '')}`)
+      })
   }
 
   const triggerLabel = current?.name ?? state.current?.model ?? t('model.panel.choose')
@@ -807,7 +825,7 @@ export function ModelPanel({
    */
   const actualEffort = lastEffectiveEffort ?? resolvedEffort
   const autoAdvertised = currentReasoning?.efforts.some(effort => effort.id === 'auto') === true
-  const intentEffort = selectedEffortRef.current
+  const intentEffort = selectedEffort
     ?? (resolvedEffort === 'auto' || (autoAdvertised && configLevel === 'auto')
       ? 'auto'
       : resolvedEffort ?? currentReasoning?.defaultEffort)
@@ -911,8 +929,11 @@ export function ModelPanel({
                           && editing.provider === group.id
                           && editing.model === model.id
                           && editing.kind === 'effort'
+                        // The active line shows the optimistic intent first so the
+                        // slider/chip never blink back to the previous stop while
+                        // `directory.select` is still in flight.
                         const lineEffort = active
-                          ? state.current?.reasoningEffort ?? model.reasoning?.defaultEffort
+                          ? intentEffort ?? model.reasoning?.defaultEffort
                           : model.reasoning?.defaultEffort
                         // Slider stops adapt to the model's advertised efforts;
                         // `auto` (when the directory masks it in) sits leftmost.

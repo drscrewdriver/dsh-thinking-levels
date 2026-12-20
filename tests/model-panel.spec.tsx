@@ -15,6 +15,7 @@ import { describe, expect, it } from 'vitest'
 import { createElement } from 'react'
 import { act, create } from 'react-test-renderer'
 import { ModelPanel } from '../src/client/model-panel.tsx'
+import { EffortSlider } from '../src/client/effort-slider/index.tsx'
 import { ProjectionDataHook } from '../src/client/context-ring.tsx'
 import { completionsCompatConfigurable, effortCompatConfigurable, writeThinkingRow } from '../src/client/card.tsx'
 
@@ -26,6 +27,11 @@ import { completionsCompatConfigurable, effortCompatConfigurable, writeThinkingR
   removeEventListener: () => {},
   // ContextRing sniffs the page language for its zh/en readout.
   documentElement: { lang: 'en' },
+  // The effort slider injects its theme sheet once into document.head.
+  getElementById: () => null,
+  createElement: () => ({ id: '', textContent: '' }),
+  head: { appendChild: () => {} },
+  body: { hasAttribute: () => false },
 }
 
 const identity = (key: string): string => key
@@ -47,7 +53,10 @@ const dsSnapshot = {
 }
 
 /** Six models across two groups — over the `> 4` search threshold. */
-function makeDirectory(currentEffort: string | undefined): unknown {
+function makeDirectory(
+  currentEffort: string | undefined,
+  select: (selection: Record<string, unknown>) => Promise<unknown> = () => Promise.resolve(),
+): unknown {
   const state = {
     status: 'ready',
     error: null,
@@ -91,7 +100,7 @@ function makeDirectory(currentEffort: string | undefined): unknown {
   return {
     store: { subscribe: () => () => {}, getSnapshot: () => state },
     load: () => Promise.resolve(),
-    select: () => Promise.resolve(),
+    select,
   }
 }
 
@@ -118,9 +127,10 @@ function renderPanel(
   currentEffort: string | undefined,
   tlValue: Record<string, unknown>,
   extras: SeatExtras = {},
+  directory?: unknown,
 ): RendererFace {
   const element = createElement(ModelPanel as never, {
-    directory: makeDirectory(currentEffort),
+    directory: directory ?? makeDirectory(currentEffort),
     piAiScope: inertScope(piSnapshot),
     deepseekScope: inertScope(dsSnapshot),
     tlScope: inertScope({ status: 'ready', value: tlValue, revision: 1, writable: true, base: {}, user: {}, mode: 'host' }),
@@ -446,6 +456,52 @@ describe('ModelPanel context ring (issue #16)', () => {
     const trigger = find(renderer, { 'aria-label': 'model.panel.choose' })
     expect((trigger.props.style as Record<string, unknown>).flex).toBe('1 1 160px')
     expect((trigger.props.style as Record<string, unknown>).minWidth).toBe(0)
+  })
+})
+
+describe('ModelPanel effort switch: optimistic pick (4.17.20)', () => {
+  const flush = async (): Promise<void> => {
+    await act(async () => { for (let i = 0; i < 6; i += 1) await Promise.resolve() })
+  }
+
+  it('updates the slider/chip immediately and stays enabled while directory.select is in flight; failure rolls back', async () => {
+    const calls: Record<string, unknown>[] = []
+    let rejectSelect: ((error: Error) => void) | undefined
+    const select = (selection: Record<string, unknown>): Promise<unknown> => new Promise((_resolve, reject) => {
+      calls.push(selection)
+      rejectSelect = reject
+    })
+    const directory = makeDirectory('low', select)
+    const renderer = renderPanel('low', { level: 'low' }, {}, directory)
+    // Open the popup, expand the provider, then the active line's effort editor.
+    const trigger = (renderer.root as { findAllByProps: (m: Record<string, unknown>) => InstanceFace[] })
+      .findAllByProps({ 'aria-haspopup': 'dialog' })[0]
+    act(() => { (trigger?.props.onClick as () => void)() })
+    const providerToggle = (renderer.root as { findAllByProps: (m: Record<string, unknown>) => InstanceFace[] })
+      .findAllByProps({ 'aria-expanded': false })
+      .find(candidate => candidate.props['aria-label'] === undefined)
+    act(() => { (providerToggle?.props.onClick as () => void)() })
+    const chips = (renderer.root as { findAllByProps: (m: Record<string, unknown>) => InstanceFace[] })
+      .findAllByProps({ 'aria-label': 'input.effort.title' })
+    const chip = chips.find(candidate => typeof candidate.props.onClick === 'function')
+    act(() => { (chip?.props.onClick as (event: { stopPropagation: () => void }) => void)({ stopPropagation: () => {} }) })
+    const slider = (renderer.root as { findAllByType: (type: unknown) => InstanceFace[] })
+      .findAllByType(EffortSlider)[0]
+    expect(slider?.props.disabled).toBe(false)
+    act(() => { (slider?.props.onCommit as (id: string) => void)('high') })
+    // Optimistic: the chip and slider read the picked stop before the host resolves.
+    expect(calls).toEqual([{ provider: 'p1', model: 'm1', reasoningEffort: 'high' }])
+    expect(json(renderer)).toContain('"aria-valuenow":2')
+    expect((renderer.root as { findAllByType: (type: unknown) => InstanceFace[] })
+      .findAllByType(EffortSlider)[0]?.props.disabled).toBe(false)
+    // Host refusal: the optimistic pick rolls back to the previous stop and surfaces a toast.
+    await act(async () => { rejectSelect?.(new Error('refused')) })
+    await flush()
+    const after = (renderer.root as { findAllByType: (type: unknown) => InstanceFace[] })
+      .findAllByType(EffortSlider)[0]
+    expect(after?.props.value).toBe('low')
+    expect(json(renderer)).toContain('panel.team.failed')
+    expect(json(renderer)).toContain('"data-model-toast":1')
   })
 })
 
