@@ -1,5 +1,16 @@
 # Changelog
 
+## 4.17.24 (2026-12-20)
+
+**霓虹胶囊内容特效可选叠加（气泡 / 星星）**
+
+- feat(effort-slider): 霓虹胶囊内部两层改为可独立选择、可叠加的内容特效 `sliderContentFx`（`bubbles` 气泡 / `stars` 星星，默认 `['bubbles','stars']` 与 4.17.23 观感一致）；`drawNeon` 只绘制被选中的层，空数组得到干净胶囊；`EffortSlider` 根节点新增 `data-content-fx`（`bubbles stars`/`stars`/`bubbles`/`none`），全部取消时霓虹内层不再启动环境 rAF（`data-motion=static`）；`sliderEffect` 外层特效轴保持不变、可与内层叠加；气泡保持圆形、星星仍受 `sliderParticleShape` 影响；reduced-motion 继续冻结单帧；`sliderContentFx` 进入快照归一化与旧配置默认回落。
+- feat(config): `sliderContentFx` 加入 host 配置 6 处联动（`Config` volatile 数组、`LegacyConfig` 普通数组、`DEFAULT_CONFIG`、`LiveConfig`、`resolveLiveConfig`）；非法元素被 schema 拒绝。
+- feat(card): 外观抽屉仅在霓虹主题下显示两枚多选 checkbox（气泡 / 星星），可只选一层、两层叠加或全部关闭；`readonly` 禁用；「恢复默认」写回 11 字段（新增 `sliderContentFx`）；10 语新增 `appearance.contentFx.title/hint/bubbles/stars`。
+- 测试：`tests/slider-appearance.spec.ts`、`tests/config.spec.ts`、`tests/appearance-card.spec.tsx`、`tests/effort-slider-appearance.spec.tsx` 覆盖归一化、默认回落、schema、界面勾选写值、只读、reset 11 字段、`drawNeon` 分层过滤、`data-content-fx`、空数组静默；全套 vitest 43 文件 696 例全过，bdd:check 62/62，test:shadow 62。
+- 验证：typecheck 0、lint 0、vitest 43 文件 696 例、bdd:check 62/62、test:shadow 62、build 0（`lib/client.js` 1,089,057 B）、check:version ok（4.17.24）。
+- 按 `next` 通道发布：`next`=4.17.24，`latest` 保持 4.17.1，`dsh-*` 线标签不随之移动，GitHub Release 不设 Latest 徽标。
+
 ## 4.17.23 (2026-12-20)
 
 **霓虹胶囊内元素拆分为气泡层 + 星星层（独立绘制、各自动态）**

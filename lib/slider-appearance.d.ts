@@ -27,12 +27,15 @@ export declare const SLIDER_THUMBS: readonly ["auto", "block", "deepseek", "deep
 export declare const SLIDER_TICKS: readonly ["lit", "same", "hidden"];
 /** Particle silhouettes for effects and theme particles. */
 export declare const SLIDER_PARTICLE_SHAPES: readonly ["circle", "diamond", "star4", "custom"];
+/** Selectable inner content effects for the neon capsule (stackable, opt-out). */
+export declare const SLIDER_CONTENT_FX: readonly ["bubbles", "stars"];
 export type SliderThemeId = (typeof SLIDER_THEMES)[number];
 export type SliderEffectId = (typeof SLIDER_EFFECTS)[number];
 export type RunnerId = (typeof RUNNER_IDS)[number];
 export type SliderThumbId = (typeof SLIDER_THUMBS)[number];
 export type SliderTicksId = (typeof SLIDER_TICKS)[number];
 export type SliderParticleShapeId = (typeof SLIDER_PARTICLE_SHAPES)[number];
+export type SliderContentFxId = (typeof SLIDER_CONTENT_FX)[number];
 /** The three-axis appearance setting plus the palette/ticks facet. */
 export interface SliderAppearance {
     sliderTheme: SliderThemeId;
@@ -45,11 +48,15 @@ export interface SliderAppearance {
     sliderModelRing: boolean;
     sliderParticleShape: SliderParticleShapeId;
     sliderParticleSymbol: string;
+    /** Stackable content effects inside the neon capsule (default both). */
+    sliderContentFx: SliderContentFxId[];
 }
 /** The seven palette-facet fields (all opt-in defaults). */
 export type SliderPaletteFields = Pick<SliderAppearance, 'sliderColorStart' | 'sliderColorMid' | 'sliderColorMax' | 'sliderTicks' | 'sliderModelRing' | 'sliderParticleShape' | 'sliderParticleSymbol'>;
 /** Defaults for the palette facet: follow theme, lit ticks, ring off, circle, ✦. */
 export declare const DEFAULT_PALETTE: SliderPaletteFields;
+/** Default neon inner content: both bubbles and stars, as shipped in 4.17.23. */
+export declare const DEFAULT_CONTENT_FX: readonly SliderContentFxId[];
 /** Defaults: current DeepSeek look (radiation track, no extra FX, auto thumb). */
 export declare const DEFAULT_APPEARANCE: SliderAppearance;
 /** One resolved three-stop palette (lowercase `#rrggbb`). */
@@ -65,6 +72,12 @@ export declare function isSliderEffectId(value: unknown): value is SliderEffectI
 export declare function isSliderThumbId(value: unknown): value is SliderThumbId;
 export declare function isSliderTicksId(value: unknown): value is SliderTicksId;
 export declare function isSliderParticleShapeId(value: unknown): value is SliderParticleShapeId;
+/**
+ * Normalize the stackable neon content selection. Missing/non-array values
+ * fall back to the default (both layers); an array keeps only registered ids,
+ * deduplicated in canonical order, so an explicit `[]` turns both layers off.
+ */
+export declare function normalizeContentFx(value: unknown): SliderContentFxId[];
 /** Normalize one color field: only `#rrggbb` is accepted, stored lowercase; else ''. */
 export declare function normalizeSliderColor(value: unknown): string;
 /** First non-whitespace code point of the symbol; empty/non-string → '✦'. */

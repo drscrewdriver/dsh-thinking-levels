@@ -41,7 +41,7 @@ import z from '@deepseek-ai/schemastery';
 import { type EffortId } from './thinking-level.ts';
 import { type PricingPolicy } from './billing-projection.ts';
 import { type PiAiSection } from './takeover-sync.ts';
-import { type SliderEffectId, type SliderParticleShapeId, type SliderThemeId, type SliderThumbId, type SliderTicksId } from './slider-appearance.ts';
+import { type SliderContentFxId, type SliderEffectId, type SliderParticleShapeId, type SliderThemeId, type SliderThumbId, type SliderTicksId } from './slider-appearance.ts';
 /** One configurer-confirmed capability override for a `provider/model` key. */
 export interface ModelCapabilityOverride {
     /** Manual override of the vision-model classification (auto: inputModalities). */
@@ -130,6 +130,8 @@ export interface ThinkingLevelsConfig {
     sliderParticleShape: SliderParticleShapeId | Volatile<SliderParticleShapeId>;
     /** Glyph drawn when `sliderParticleShape` is `custom` (default `✦`). */
     sliderParticleSymbol: string | Volatile<string>;
+    /** Stackable neon-capsule content effects (`bubbles`, `stars`); default both. */
+    sliderContentFx: SliderContentFxId[] | Volatile<SliderContentFxId[]>;
     /** Configurer-confirmed capability overrides, keyed `provider/model`. */
     models: Record<string, ModelCapabilityOverride>;
     /**
@@ -167,6 +169,7 @@ export declare const Config: z<Schemastery.ObjectS<NoInfer<{
     sliderModelRing: z<boolean, boolean, "volatile-defined">;
     sliderParticleShape: z<"custom" | "circle" | "diamond" | "star4", "custom" | "circle" | "diamond" | "star4", "volatile-defined">;
     sliderParticleSymbol: z<string, string, "volatile-defined">;
+    sliderContentFx: z<NoInfer<("bubbles" | "stars")[]>, NoInfer<("bubbles" | "stars")[]>, "volatile-defined">;
     defaultPricing: z<"off" | "custom" | "estimate" | "cn" | "global", "off" | "custom" | "estimate" | "cn" | "global", "volatile-defined">;
     models: z<import("@deepseek-ai/cosmokit").Dict<{
         vision?: boolean | null | undefined;
@@ -200,6 +203,7 @@ export declare const Config: z<Schemastery.ObjectS<NoInfer<{
     sliderModelRing: z<boolean, boolean, "volatile-defined">;
     sliderParticleShape: z<"custom" | "circle" | "diamond" | "star4", "custom" | "circle" | "diamond" | "star4", "volatile-defined">;
     sliderParticleSymbol: z<string, string, "volatile-defined">;
+    sliderContentFx: z<NoInfer<("bubbles" | "stars")[]>, NoInfer<("bubbles" | "stars")[]>, "volatile-defined">;
     defaultPricing: z<"off" | "custom" | "estimate" | "cn" | "global", "off" | "custom" | "estimate" | "cn" | "global", "volatile-defined">;
     models: z<import("@deepseek-ai/cosmokit").Dict<{
         vision?: boolean | null | undefined;
@@ -241,6 +245,7 @@ export declare const LegacyConfig: z<Schemastery.ObjectS<NoInfer<{
     sliderModelRing: z<boolean, boolean, "defined">;
     sliderParticleShape: z<"custom" | "circle" | "diamond" | "star4", "custom" | "circle" | "diamond" | "star4", "defined">;
     sliderParticleSymbol: z<string, string, "defined">;
+    sliderContentFx: z<("bubbles" | "stars")[], ("bubbles" | "stars")[], "defined">;
     defaultPricing: z<"off" | "custom" | "estimate" | "cn" | "global", "off" | "custom" | "estimate" | "cn" | "global", "defined">;
     models: z<import("@deepseek-ai/cosmokit").Dict<{
         vision?: boolean | null | undefined;
@@ -274,6 +279,7 @@ export declare const LegacyConfig: z<Schemastery.ObjectS<NoInfer<{
     sliderModelRing: z<boolean, boolean, "defined">;
     sliderParticleShape: z<"custom" | "circle" | "diamond" | "star4", "custom" | "circle" | "diamond" | "star4", "defined">;
     sliderParticleSymbol: z<string, string, "defined">;
+    sliderContentFx: z<("bubbles" | "stars")[], ("bubbles" | "stars")[], "defined">;
     defaultPricing: z<"off" | "custom" | "estimate" | "cn" | "global", "off" | "custom" | "estimate" | "cn" | "global", "defined">;
     models: z<import("@deepseek-ai/cosmokit").Dict<{
         vision?: boolean | null | undefined;
