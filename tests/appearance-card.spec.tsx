@@ -718,7 +718,7 @@ describe('SliderAppearanceCard: 霓虹胶囊内容特效（4.17.24）', () => {
   const options = (json: unknown) => findAll(json, (n) => n.props['data-content-fx-option'] !== undefined)
   const click = (el: Node | undefined) => { act(() => { (el?.props['onClick'] as () => void)() }) }
 
-  it('仅 neon 主题显示气泡/星星多选；默认两枚 checkbox 均选中，预览根节点带 data-content-fx', () => {
+  it('仅 neon 主题显示气泡/星星/流动白点多选；默认前两枚选中、白点未选，预览根节点带 data-content-fx', () => {
     const rad = renderCard({ sliderTheme: 'radiation' })
     expect(options(rad.json)).toHaveLength(0)
     expect(findAll(rad.json, (n) => n.props['data-appearance-content-fx'] !== undefined)).toHaveLength(0)
@@ -727,8 +727,8 @@ describe('SliderAppearanceCard: 霓虹胶囊内容特效（4.17.24）', () => {
     const opts = options(json)
     expect(opts.map((o) => o.props['data-content-fx-option'])).toEqual([...SLIDER_CONTENT_FX])
     expect(opts.every((o) => o.props['role'] === 'checkbox')).toBe(true)
-    expect(opts.map((o) => o.props['aria-checked'])).toEqual([true, true])
-    expect(opts.map((o) => o.children?.[0])).toEqual(['appearance.contentFx.bubbles', 'appearance.contentFx.stars'])
+    expect(opts.map((o) => o.props['aria-checked'])).toEqual([true, true, false])
+    expect(opts.map((o) => o.children?.[0])).toEqual(['appearance.contentFx.bubbles', 'appearance.contentFx.stars', 'appearance.contentFx.dots'])
     expect(findAll(json, (n) => n.props.role === 'slider')[0]?.props['data-content-fx']).toBe('bubbles stars')
     act(() => { tree.unmount() })
   })
@@ -740,10 +740,24 @@ describe('SliderAppearanceCard: 霓虹胶囊内容特效（4.17.24）', () => {
     act(() => { both.tree.unmount() })
     const onlyStars = renderCard({ sliderTheme: 'neon', sliderContentFx: ['stars'] })
     const opts = options(onlyStars.json)
-    expect(opts.map((o) => o.props['aria-checked'])).toEqual([false, true])
+    expect(opts.map((o) => o.props['aria-checked'])).toEqual([false, true, false])
     click(opts.find((o) => o.props['data-content-fx-option'] === 'bubbles'))
     expect(onlyStars.writes).toEqual([{ field: 'sliderContentFx', value: ['bubbles', 'stars'] }])
     act(() => { onlyStars.tree.unmount() })
+    // The flowing white-dot layer is an independent checkbox: enable it on top of the default pair.
+    const withDots = renderCard({ sliderTheme: 'neon' })
+    const dotOption = options(withDots.json).find((o) => o.props['data-content-fx-option'] === 'dots')
+    expect(dotOption?.props['aria-checked']).toBe(false)
+    click(dotOption)
+    expect(withDots.writes).toEqual([{ field: 'sliderContentFx', value: ['bubbles', 'stars', 'dots'] }])
+    act(() => { withDots.tree.unmount() })
+    // `dots` alone can be selected, and deselecting bubbles from {bubbles,dots} leaves dots.
+    const dotsOnly = renderCard({ sliderTheme: 'neon', sliderContentFx: ['dots'] })
+    expect(options(dotsOnly.json).map((o) => o.props['aria-checked'])).toEqual([false, false, true])
+    expect(findAll(dotsOnly.json, (n) => n.props.role === 'slider')[0]?.props['data-content-fx']).toBe('dots')
+    click(options(dotsOnly.json).find((o) => o.props['data-content-fx-option'] === 'stars'))
+    expect(dotsOnly.writes).toEqual([{ field: 'sliderContentFx', value: ['stars', 'dots'] }])
+    act(() => { dotsOnly.tree.unmount() })
     const none = renderCard({ sliderTheme: 'neon', sliderContentFx: [] })
     expect(findAll(none.json, (n) => n.props.role === 'slider')[0]?.props['data-content-fx']).toBe('none')
     click(options(none.json).find((o) => o.props['data-content-fx-option'] === 'stars'))
@@ -751,10 +765,10 @@ describe('SliderAppearanceCard: 霓虹胶囊内容特效（4.17.24）', () => {
     act(() => { none.tree.unmount() })
   })
 
-  it('readonly 禁用两枚内容选项，强行触发也不写值', () => {
+  it('readonly 禁用三枚内容选项，强行触发也不写值', () => {
     const { tree, writes, json } = renderCard({ sliderTheme: 'neon', sliderContentFx: ['bubbles', 'stars'] }, { readonly: true })
     const opts = options(json)
-    expect(opts).toHaveLength(2)
+    expect(opts).toHaveLength(3)
     expect(opts.every((o) => o.props['disabled'] === true)).toBe(true)
     for (const o of opts) click(o)
     expect(writes).toEqual([])

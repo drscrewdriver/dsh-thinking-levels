@@ -2,11 +2,15 @@
  * The `neon` theme — a flat accent capsule with two separate inner layers.
  *
  * The track is a solid blue-violet capsule; an inline canvas paints two
- * independent dynamic layers: rising gloss bubbles (`drawNeonBubbles`) and
- * twinkling drifting stars (`drawNeonStars`), composed by `drawNeon`. Both
- * swell with the stop. At the top stop a soft-edged light wipe crosses the
- * capsule via CSS mask without touching the thumb or label. Reduced motion
- * freezes both layers at t=0 and still shows the wipe.
+ * independent dynamic layers: rising gloss bubbles (`drawNeonBubbles`),
+ * twinkling drifting stars (`drawNeonStars`) and the high/max flow of white
+ * dots (`drawNeonDots`, modelled on dsh-codex-effort-slider's star sweep),
+ * composed by `drawNeon`. All swell with the stop. The flowing dots only
+ * appear in the upper range (energy ramps from 1/3 to full at the top stop),
+ * spend up to 22 white points crossing the filled rail right-to-left, and
+ * speed up from ~0.55× to 2× with the stop. At the top stop a soft-edged
+ * light wipe crosses the capsule via CSS mask without touching the thumb or
+ * label. Reduced motion freezes the layers at t=0 and still shows the wipe.
  *
  * Every rule is scoped under `.dsh-tl-zone[data-theme="neon"]` so it only
  * overrides the default sheet while a neon slider is mounted.
@@ -196,11 +200,112 @@ export function drawNeonStars(
   }
 }
 
+/* ── flowing white dots (high/max star sweep) ─────────────────────────── */
+
+/** Number of white flow dots in the starfield pool (matches the reference's 22). */
+export const NEON_FLOW_DOT_COUNT = 22
+/** Positional energy ramp start: dots begin to appear past the first third. */
+export const NEON_FLOW_ENERGY_START = 1 / 3
+const GOLDEN_RATIO = 0.6180339887498949
+
+function flowHash01(index: number, salt: number): number {
+  const value = ((index + 1) * salt * 2654435761) % 4294967296
+  return ((value >>> 8) % 1000) / 1000
+}
+
+/**
+ * The 22-dot pool: golden-ratio phases spread dots evenly along the sweep,
+ * hashed height slots decorrelate vertical position from the phase so the
+ * field never lines up into a diagonal.
+ */
+const FLOW_DOTS: readonly { y: number; phase: number }[] = (() => {
+  const count = NEON_FLOW_DOT_COUNT
+  const dots = Array.from({ length: count }, (_, i) => ({
+    y: 0,
+    phase: ((i + 1) * GOLDEN_RATIO) % 1,
+  }))
+  const order = Array.from({ length: count }, (_, i) => i)
+  order.sort((a, b) => flowHash01(a, 71) - flowHash01(b, 71) || a - b)
+  order.forEach((dotIndex, rank) => {
+    dots[dotIndex]!.y = 8 + (rank / (count - 1)) * 84
+  })
+  return dots
+})()
+
+/** Position → energy 0..1 for the white-dot field (past 1/3, full at Max). */
+export function neonFlowEnergy(fraction: number): number {
+  const pct = Math.min(1, Math.max(0, fraction))
+  return Math.min(1, Math.max(0, (pct - NEON_FLOW_ENERGY_START) / (1 - NEON_FLOW_ENERGY_START)))
+}
+
+/** Position → number of active flow dots (0 below 1/3, 6 at Low, 14 at High, 22 at Max for 5 stops). */
+export function neonFlowDotCount(fraction: number): number {
+  return Math.round(neonFlowEnergy(fraction) * NEON_FLOW_DOT_COUNT)
+}
+
+/** Position → sweep speed multiplier: ~0.55× left, 1× at high, 2× at Max. */
+export function neonFlowSpeed(fraction: number): number {
+  const pct = Math.min(1, Math.max(0, fraction))
+  return Math.min(2, Math.max(0.55, 3 * pct - 1))
+}
+
+/**
+ * Layer 3 — flowing white dots (the reference's CES star sweep). The dots
+ * are 3px white circles with a soft halo that cross the *filled* portion of
+ * the capsule from right to left; there is no vertical bobbing. The field
+ * only fades in above the first third of the track: Low shows a sparse few,
+ * High roughly half, Max all 22, each brighter/larger and moving up to 2×
+ * faster at Max. Positions are pure functions of time so dragging never
+ * re-phases the dots; reduced motion freezes them at t=0.
+ */
+export function drawNeonDots(
+  context: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  time: number,
+  state: ThemeDrawState,
+): void {
+  if (!(width > 0) || !(height > 0)) return
+  const fraction = Math.min(1, Math.max(0, state.fraction))
+  const energy = neonFlowEnergy(fraction)
+  if (energy <= 0) return
+  const count = neonFlowDotCount(fraction)
+  const speed = neonFlowSpeed(fraction)
+  const still = state.reducedMotion ? 0 : time
+  const travel = width + 8
+  const velocity = travel * (speed / 3) / 1000
+  const layerProgress = Math.min(1, Math.max(0, (fraction - 0.25) / 0.75))
+  const glow = 0.45 + 0.55 * layerProgress
+  const edge = fraction * width
+  for (let i = 0; i < count; i += 1) {
+    const dot = FLOW_DOTS[i]!
+    const raw = (dot.phase * travel + still * velocity) % travel
+    const x = width + 4 - raw
+    if (x < -3 || x > edge) continue
+    const y = (dot.y / 100) * height
+    const brightness = 0.5 + 0.5 * flowHash01(i, 61)
+    const fade = Math.min(1, Math.max(0, (count - i) / 2))
+    const glint = i % 3 === 0 && !state.reducedMotion
+      ? 1 + 0.35 * Math.max(0, Math.sin(still * 0.006 + i * 1.7))
+      : 1
+    const alpha = Math.min(0.98, (0.45 + 0.55 * brightness) * glow * fade)
+    const radius = (1.05 + 0.55 * brightness) * glint * (0.85 + 0.25 * glow)
+    context.beginPath()
+    context.arc(x, y, radius * 2.3, 0, Math.PI * 2)
+    context.fillStyle = `rgba(255, 255, 255, ${(alpha * 0.2).toFixed(3)})`
+    context.fill()
+    context.beginPath()
+    context.arc(x, y, radius, 0, Math.PI * 2)
+    context.fillStyle = `rgba(255, 255, 255, ${alpha.toFixed(3)})`
+    context.fill()
+  }
+}
+
 /**
  * Composite painter: clears once, then paints only the selected inner content
- * layers — bubbles and/or stars, stacked in that order. The layer list comes
- * from `state.contentFx` (an empty list paints a clean capsule); direct
- * callers without the field keep the default of both layers.
+ * layers — dots (behind), bubbles and stars, stacked in that order. The layer
+ * list comes from `state.contentFx` (an empty list paints a clean capsule);
+ * direct callers without the field keep the default bubbles+stars pair.
  */
 export function drawNeon(
   context: CanvasRenderingContext2D,
@@ -212,6 +317,7 @@ export function drawNeon(
   context.clearRect(0, 0, width, height)
   if (!(width > 0) || !(height > 0)) return
   const layers = state.contentFx ?? DEFAULT_CONTENT_FX
+  if (layers.includes('dots')) drawNeonDots(context, width, height, time, state)
   if (layers.includes('bubbles')) drawNeonBubbles(context, width, height, time, state)
   if (layers.includes('stars')) drawNeonStars(context, width, height, time, state)
 }

@@ -3,9 +3,9 @@
 # @bdd-anchor: NEON_CSS
 # @bdd-anchor: drawNeonBubbles
 # @bdd-anchor: drawNeonStars
-# @bdd-anchor: drawNeon
-# @bdd-anchor: NeonTrack
-# @bdd-hash: 2e8718708239
+# @bdd-anchor: NEON_FLOW_DOT_COUNT
+# @bdd-anchor: NEON_FLOW_ENERGY_START
+# @bdd-hash: 5c77062b3140
 
 Feature: client/effort-slider/themes/neon
   作为本仓维护者
@@ -14,7 +14,7 @@ Feature: client/effort-slider/themes/neon
 
   Scenario: 【现状】client/effort-slider/themes/neon 的导出面与锚点一致
     Given 源码文件 "src/client/effort-slider/themes/neon.tsx" 存在于当前工作树
-    And 其导出面包含 `NEON_THEME_ID`、`NEON_CSS`、`drawNeonBubbles`、`drawNeonStars`、`drawNeon`、`NeonTrack`
+    And 其导出面包含 `NEON_THEME_ID`、`NEON_CSS`、`drawNeonBubbles`、`drawNeonStars`、`NEON_FLOW_DOT_COUNT`、`NEON_FLOW_ENERGY_START`
     When 运行本仓门禁测试（含 bdd-anchors 核对）
     Then 镜像 bdd/src/client/effort-slider/themes/neon.feature 的锚点与源码导出一一对应
 

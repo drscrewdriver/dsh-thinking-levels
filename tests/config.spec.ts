@@ -150,7 +150,7 @@ describe('slider appearance config axes (RS-2)', () => {
 })
 describe('slider neon content effects config field (4.17.24)', () => {
   it('默认两层全开；Config 为 volatile ref、LegacyConfig 为普通数组，读回原值', () => {
-    expect([...SLIDER_CONTENT_FX]).toEqual(['bubbles', 'stars'])
+    expect([...SLIDER_CONTENT_FX]).toEqual(['bubbles', 'stars', 'dots'])
     expect(DEFAULT_CONTENT_FX).toEqual(['bubbles', 'stars'])
     const parsed = Config(asConfig({}))
     const field = parsed.sliderContentFx
@@ -163,8 +163,8 @@ describe('slider neon content effects config field (4.17.24)', () => {
     expect(legacy.sliderContentFx).toEqual(['bubbles', 'stars'])
   })
 
-  it('可只选气泡、只选星星、两者叠加或清空；非法元素被 schema 拒绝', () => {
-    for (const value of [['bubbles'], ['stars'], ['bubbles', 'stars'], []]) {
+  it('可只选气泡、只选星星、只选流动白点或任意叠加/清空；非法元素被 schema 拒绝', () => {
+    for (const value of [['bubbles'], ['stars'], ['dots'], ['stars', 'dots'], ['bubbles', 'stars', 'dots'], []]) {
       expect(readVolatile(asField<string[]>(Config(asConfig({ sliderContentFx: value })).sliderContentFx), [] as string[])).toEqual(value)
       expect(LegacyConfig(asConfig({ sliderContentFx: value })).sliderContentFx).toEqual(value)
     }

@@ -13,7 +13,7 @@ import { WHALE_RUN_STRIP, WHALE_RUN_STRIP_SRC } from '../src/client/whale-mascot
 import { DEFAULT_APPEARANCE, RUNNER_IDS, SLIDER_EFFECTS, SLIDER_THUMBS, type RunnerId } from '../src/slider-appearance.ts'
 import { THEMES, resolveTheme } from '../src/client/effort-slider/themes/index.ts'
 import { drawMosaic, MOSAIC_THEME, MOSAIC_THEME_ID } from '../src/client/effort-slider/themes/mosaic.tsx'
-import { drawNeon, drawNeonBubbles, drawNeonStars, NEON_CSS, NEON_THEME, NEON_THEME_ID } from '../src/client/effort-slider/themes/neon.tsx'
+import { drawNeon, drawNeonBubbles, drawNeonDots, drawNeonStars, neonFlowDotCount, neonFlowEnergy, neonFlowSpeed, NEON_CSS, NEON_THEME, NEON_THEME_ID } from '../src/client/effort-slider/themes/neon.tsx'
 import { drawHarness, HARNESS_CSS, HARNESS_THEME, HARNESS_THEME_ID } from '../src/client/effort-slider/themes/harness.tsx'
 import type { ThemeDrawState } from '../src/client/effort-slider/themes/types.ts'
 import { SLIDER_THEMES } from '../src/slider-appearance.ts'
@@ -313,7 +313,7 @@ describe('effort-slider/themes: 主题轴注册与渲染', () => {
   })
 
   it('drawNeon 拆成独立气泡层与星星层：气泡上升、星星漂移闪烁；档位/顶档增多；reduced-motion 冻结；不再有像素星尘', () => {
-    function paintLayer(kind: 'all' | 'bubbles' | 'stars', index: number, top = false, time = 0, reducedMotion = true, contentFx?: readonly ('bubbles' | 'stars')[]) {
+    function paintLayer(kind: 'all' | 'bubbles' | 'stars' | 'dots', index: number, top = false, time = 0, reducedMotion = true, contentFx?: readonly ('bubbles' | 'stars' | 'dots')[]) {
       const rects: { style: string }[] = []
       const fills: { style: string; arcs: number[][]; lines: number[] }[] = []
       const strokes: { style: string; arcs: number[][] }[] = []
@@ -341,6 +341,7 @@ describe('effort-slider/themes: 主题轴注册与渲染', () => {
       const context = ctx as unknown as CanvasRenderingContext2D
       if (kind === 'bubbles') drawNeonBubbles(context, 160, 24, time, state)
       else if (kind === 'stars') drawNeonStars(context, 160, 24, time, state)
+      else if (kind === 'dots') drawNeonDots(context, 160, 24, time, state)
       else drawNeon(context, 160, 24, time, state)
       const bubbleRims = strokes.filter((s) => s.style.startsWith('rgba(236, 246, 255') || s.style.startsWith('rgba(240, 248, 255'))
       const bubbleFills = fills.filter((f) => f.arcs.length > 0)
@@ -409,6 +410,88 @@ describe('effort-slider/themes: 主题轴注册与渲染', () => {
     const movingStars = paintLayer('stars', 2, false, 9876, false)
     const frozenStars = paintLayer('stars', 2, false, 0, true)
     expect(frozenStars.warmStars).not.toEqual(movingStars.warmStars)
+  })
+
+  it('drawNeon 流动白点层：Low 及以下无白点，High 稀疏变亮，Max 22 颗全开并加速；自右向左穿过已填充区，reduced-motion 冻结', () => {
+    function paintDots(index: number, top = false, time = 0, reducedMotion = true) {
+      const rects: string[] = []
+      const fills: { style: string; arcs: number[][] }[] = []
+      let pendingArcs: number[][] = []
+      const ctx = {
+        fillStyle: '' as unknown, strokeStyle: '' as unknown, lineWidth: 1,
+        clearRect: () => { pendingArcs = [] },
+        beginPath: () => { pendingArcs = [] },
+        closePath: () => {},
+        moveTo: () => {},
+        lineTo: () => {},
+        arc: (x: number, y: number, r: number) => { pendingArcs.push([x, y, r]) },
+        fill: () => { fills.push({ style: String(ctx.fillStyle), arcs: pendingArcs.slice() }) },
+        stroke: () => {},
+        fillRect: () => { rects.push(String(ctx.fillStyle)) },
+      }
+      const state: ThemeDrawState = { fraction: index / 4, index, count: 5, top, dragging: false, reducedMotion, contentFx: ['dots'] }
+      drawNeonDots(ctx as unknown as CanvasRenderingContext2D, 160, 24, time, state)
+      const dotFills = fills.filter((f) => f.arcs.length === 1)
+      const cores = dotFills.filter((f, i) => i % 2 === 1)
+      return { rects, fills, dotFills, cores }
+    }
+    // Reference energy ramp: nothing at/below the first third; Low sparse, High half, Max all 22.
+    expect(neonFlowEnergy(0)).toBe(0)
+    expect(neonFlowEnergy(1 / 4)).toBe(0)
+    expect(neonFlowEnergy(1 / 2)).toBeCloseTo(0.25, 5)
+    expect(neonFlowEnergy(3 / 4)).toBeCloseTo(0.625, 5)
+    expect(neonFlowEnergy(1)).toBe(1)
+    expect(neonFlowSpeed(1 / 4)).toBe(0.55)
+    expect(neonFlowSpeed(3 / 4)).toBe(1.25)
+    expect(neonFlowSpeed(1)).toBe(2)
+    expect(neonFlowDotCount(0.25)).toBe(0)
+    expect(neonFlowDotCount(0.5)).toBe(6)
+    expect(neonFlowDotCount(0.75)).toBe(14)
+    expect(neonFlowDotCount(1)).toBe(22)
+    const none = paintDots(1)
+    expect(none.fills).toHaveLength(0)
+    const low = paintDots(2)
+    const high = paintDots(3)
+    const top = paintDots(4, true)
+    // The active pool grows with the stop; only dots inside the filled rail are painted at t=0.
+    expect(low.cores.length).toBeGreaterThan(0)
+    expect(low.cores.length).toBeLessThanOrEqual(6)
+    expect(high.cores.length).toBeGreaterThan(low.cores.length)
+    expect(high.cores.length).toBeLessThanOrEqual(14)
+    expect(top.cores).toHaveLength(22)
+    // Two fills per dot (soft halo + white core), all circular, no pixel rects.
+    for (const p of [low, high, top]) {
+      expect(p.rects).toHaveLength(0)
+      expect(p.dotFills).toHaveLength(p.cores.length * 2)
+      expect(p.fills.every((x) => x.arcs.length === 1)).toBe(true)
+    }
+    expect(top.cores.every((f) => f.style.startsWith('rgba(255, 255, 255,'))).toBe(true)
+    // Max is brighter and faster than High; dots only exist inside the filled part of the rail.
+    const alphaOf = (style: string): number => Number(style.slice(style.lastIndexOf(', ') + 2, -1))
+    const avgAlpha = (p: ReturnType<typeof paintDots>) => p.cores.reduce((s, f) => s + alphaOf(f.style), 0) / p.cores.length
+    expect(avgAlpha(top)).toBeGreaterThan(avgAlpha(high))
+    expect(avgAlpha(high)).toBeGreaterThanOrEqual(avgAlpha(low))
+    for (const p of [low, high, top]) {
+      const fraction = p === low ? 0.5 : p === high ? 0.75 : 1
+      for (const f of p.cores) {
+        expect(f.arcs[0]![0]).toBeLessThanOrEqual(160 * fraction + 0.001)
+        expect(f.arcs[0]![1]).toBeGreaterThanOrEqual(24 * 0.08 - 0.001)
+        expect(f.arcs[0]![1]).toBeLessThanOrEqual(24 * 0.92 + 0.001)
+      }
+    }
+    // Motion: right-to-left sweep with time; reduced motion freezes the field.
+    const t0 = paintDots(4, true, 0, false)
+    const t1 = paintDots(4, true, 180, false)
+    expect(t0.cores[0]!.arcs[0]![0]).toBeGreaterThan(t1.cores[0]!.arcs[0]![0])
+    expect(t0.fills).not.toEqual(t1.fills)
+    const frozenA = paintDots(4, true, 0, true)
+    const frozenB = paintDots(4, true, 9999, true)
+    expect(frozenA.fills).toEqual(frozenB.fills)
+    // Composite stacking: dots can be the only layer, or stack with bubbles/stars.
+    const stacked = renderSlider({ kind: 'runner', id: 'deepseek' }, 'neon', { ...DEFAULT_APPEARANCE, sliderTheme: 'neon', sliderContentFx: ['bubbles', 'stars', 'dots'] })
+    expect(stacked.json.props['data-content-fx']).toBe('bubbles stars dots')
+    expect(stacked.json.props['data-motion']).toBe('live')
+    act(() => { stacked.tree?.unmount() })
   })
 })
 

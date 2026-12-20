@@ -32,7 +32,7 @@ export const SLIDER_TICKS = ['lit', 'same', 'hidden'] as const
 /** Particle silhouettes for effects and theme particles. */
 export const SLIDER_PARTICLE_SHAPES = ['circle', 'diamond', 'star4', 'custom'] as const
 /** Selectable inner content effects for the neon capsule (stackable, opt-out). */
-export const SLIDER_CONTENT_FX = ['bubbles', 'stars'] as const
+export const SLIDER_CONTENT_FX = ['bubbles', 'stars', 'dots'] as const
 
 export type SliderThemeId = (typeof SLIDER_THEMES)[number]
 export type SliderEffectId = (typeof SLIDER_EFFECTS)[number]

@@ -52,20 +52,25 @@ describe('slider-appearance: 三轴常量与默认值', () => {
       sliderContentFx: ['bubbles', 'stars'],
     })
     expect(Object.keys(DEFAULT_APPEARANCE)).toHaveLength(11)
-    expect([...SLIDER_CONTENT_FX]).toEqual(['bubbles', 'stars'])
+    expect([...SLIDER_CONTENT_FX]).toEqual(['bubbles', 'stars', 'dots'])
     expect(DEFAULT_CONTENT_FX).toEqual(['bubbles', 'stars'])
   })
 
-  it('内容特效：气泡/星星可叠加多选；缺失回落默认两层，数组按注册序去重，显式空数组=两层全关', () => {
+  it('内容特效：气泡/星星/流动白点可叠加多选；缺失回落默认气泡+星星，数组按注册序去重，显式空数组=全关', () => {
     expect(normalizeContentFx(undefined)).toEqual(['bubbles', 'stars'])
     expect(normalizeContentFx('bubbles')).toEqual(['bubbles', 'stars'])
     expect(normalizeContentFx(['stars'])).toEqual(['stars'])
+    expect(normalizeContentFx(['dots'])).toEqual(['dots'])
     expect(normalizeContentFx(['stars', 'bubbles', 'stars', 'plasma'])).toEqual(['bubbles', 'stars'])
+    expect(normalizeContentFx(['dots', 'stars', 'bubbles', 'dots', 'plasma'])).toEqual(['bubbles', 'stars', 'dots'])
     expect(normalizeContentFx([])).toEqual([])
     expect(normalizeContentFx(['plasma'])).toEqual([])
     expect(normalizeAppearance({ sliderContentFx: ['stars'] }).sliderContentFx).toEqual(['stars'])
+    expect(normalizeAppearance({ sliderContentFx: ['dots'] }).sliderContentFx).toEqual(['dots'])
+    expect(normalizeAppearance({ sliderContentFx: ['dots', 'stars'] }).sliderContentFx).toEqual(['stars', 'dots'])
     expect(normalizeAppearance({ sliderContentFx: [] }).sliderContentFx).toEqual([])
     expect(normalizeAppearance({ sliderContentFx: 'stars' }).sliderContentFx).toEqual(['bubbles', 'stars'])
+    expect(normalizeAppearance({ sliderContentFx: ['bubbles', 42, null, 'dots'] }).sliderContentFx).toEqual(['bubbles', 'dots'])
   })
 })
 
