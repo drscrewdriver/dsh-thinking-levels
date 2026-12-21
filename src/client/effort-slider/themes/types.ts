@@ -7,7 +7,7 @@
  * commit path — those stay in the slider host.
  */
 import type { ComponentType, RefObject } from 'react'
-import type { SliderContentFxId, SliderPalette, SliderParticleShapeId, SliderTicksId, ThemePalette } from '../../../slider-appearance.ts'
+import type { SliderContentFxId, SliderNeonContentId, SliderPalette, SliderParticleShapeId, SliderTicksId, ThemePalette } from '../../../slider-appearance.ts'
 import type { EffortStop } from '../index.tsx'
 
 /** Live state handed to a theme's canvas painter. */
@@ -30,8 +30,12 @@ export interface ThemeDrawState {
   particleShape?: SliderParticleShapeId
   /** Custom glyph used when `particleShape === 'custom'` (default `✦`). */
   particleSymbol?: string
-  /** Stackable inner content layers (neon capsule: bubbles and/or stars). */
-  contentFx?: readonly SliderContentFxId[]
+  /**
+   * Neon capsule inner content: one of `bubbles`/`stars`/`dots`/`none`
+   * (default bubbles). A legacy stackable array is still accepted and read by
+   * priority bubbles > stars > dots (empty → none).
+   */
+  contentFx?: SliderNeonContentId | readonly SliderContentFxId[]
 }
 
 /** Props handed to a theme's Track component. */

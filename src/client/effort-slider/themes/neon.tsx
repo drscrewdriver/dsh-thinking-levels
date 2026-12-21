@@ -1,11 +1,12 @@
 /**
- * The `neon` theme — a flat accent capsule with two separate inner layers.
+ * The `neon` theme — a flat accent capsule with a single selectable inner layer.
  *
- * The track is a solid blue-violet capsule; an inline canvas paints two
- * independent dynamic layers: rising gloss bubbles (`drawNeonBubbles`),
- * twinkling drifting stars (`drawNeonStars`) and the high/max flow of white
- * dots (`drawNeonDots`, modelled on dsh-codex-effort-slider's star sweep),
- * composed by `drawNeon`. All swell with the stop. The flowing dots only
+ * The track is a solid blue-violet capsule; an inline canvas paints exactly one
+ * of: rising gloss bubbles (`drawNeonBubbles`), twinkling drifting stars
+ * (`drawNeonStars`) or the high/max flow of white dots (`drawNeonDots`,
+ * modelled on dsh-codex-effort-slider's star sweep), chosen by `drawNeon`
+ * from the single-choice `contentFx` (`bubbles` default, `none` = clean
+ * capsule). All swell with the stop. The flowing dots only
  * appear in the upper range (energy ramps from 1/3 to full at the top stop),
  * spend up to 22 white points crossing the filled rail right-to-left, and
  * speed up from ~0.55× to 2× with the stop. At the top stop a soft-edged
@@ -20,7 +21,7 @@ import { TICK_CLASS, TRACK_B, TRACK_CLASS, TRACK_H, ZONE_CLASS } from '../geomet
 import type { SliderTheme, ThemeDrawState, ThemeTrackProps } from './types.ts'
 import { lightenRgb, paletteRgbAt, rgbaOf } from '../palette.ts'
 import { fillParticle, particleShapeOf, particleSymbolOf } from '../particles.ts'
-import { DEFAULT_CONTENT_FX } from '../../../slider-appearance.ts'
+import { normalizeNeonContent } from '../../../slider-appearance.ts'
 
 export const NEON_THEME_ID = 'neon'
 const DUST = 'dsh-tl-neon-dust'
@@ -302,10 +303,10 @@ export function drawNeonDots(
 }
 
 /**
- * Composite painter: clears once, then paints only the selected inner content
- * layers — dots (behind), bubbles and stars, stacked in that order. The layer
- * list comes from `state.contentFx` (an empty list paints a clean capsule);
- * direct callers without the field keep the default bubbles+stars pair.
+ * Composite painter: clears once, then paints only the one selected inner
+ * content (`bubbles` default, `stars`, `dots`, or nothing for `none`). A
+ * legacy array passed in `state.contentFx` is migrated by priority
+ * bubbles > stars > dots (empty list → none).
  */
 export function drawNeon(
   context: CanvasRenderingContext2D,
@@ -316,10 +317,12 @@ export function drawNeon(
 ): void {
   context.clearRect(0, 0, width, height)
   if (!(width > 0) || !(height > 0)) return
-  const layers = state.contentFx ?? DEFAULT_CONTENT_FX
-  if (layers.includes('dots')) drawNeonDots(context, width, height, time, state)
-  if (layers.includes('bubbles')) drawNeonBubbles(context, width, height, time, state)
-  if (layers.includes('stars')) drawNeonStars(context, width, height, time, state)
+  const content = Array.isArray(state.contentFx)
+    ? normalizeNeonContent(undefined, state.contentFx)
+    : normalizeNeonContent(state.contentFx)
+  if (content === 'dots') { drawNeonDots(context, width, height, time, state); return }
+  if (content === 'bubbles') { drawNeonBubbles(context, width, height, time, state); return }
+  if (content === 'stars') drawNeonStars(context, width, height, time, state)
 }
 
 export function NeonTrack({

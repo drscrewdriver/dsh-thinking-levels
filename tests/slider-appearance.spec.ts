@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
-  DEFAULT_APPEARANCE, DEFAULT_CONTENT_FX, DEFAULT_PALETTE, RUNNER_IDS, SLIDER_CONTENT_FX, SLIDER_EFFECTS, SLIDER_PARTICLE_SHAPES, SLIDER_THEMES,
+  DEEPSEEK_THUMB_STATES, DEFAULT_APPEARANCE, DEFAULT_CONTENT_FX, DEFAULT_NEON_CONTENT, DEFAULT_PALETTE, RUNNER_IDS, SLIDER_CONTENT_FX, SLIDER_EFFECTS, SLIDER_NEON_CONTENTS, SLIDER_PARTICLE_SHAPES, SLIDER_THEMES,
   SLIDER_THUMBS, SLIDER_TICKS, isSliderEffectId, isSliderParticleShapeId, isSliderThemeId, isSliderThumbId,
-  isSliderTicksId, normalizeAppearance, normalizeContentFx, normalizeParticleSymbol, normalizeSliderColor,
+  isSliderTicksId, normalizeAppearance, normalizeContentFx, normalizeNeonContent, normalizeParticleSymbol,
+  normalizeSliderColor, normalizeThumbOverrides, thumbOverrideKey,
 } from '../src/slider-appearance.ts'
 
 describe('slider-appearance: 三轴常量与默认值', () => {
@@ -49,14 +50,42 @@ describe('slider-appearance: 三轴常量与默认值', () => {
       sliderModelRing: false,
       sliderParticleShape: 'circle',
       sliderParticleSymbol: '✦',
-      sliderContentFx: ['bubbles', 'stars'],
+      sliderNeonContent: 'bubbles',
     })
     expect(Object.keys(DEFAULT_APPEARANCE)).toHaveLength(11)
     expect([...SLIDER_CONTENT_FX]).toEqual(['bubbles', 'stars', 'dots'])
     expect(DEFAULT_CONTENT_FX).toEqual(['bubbles', 'stars'])
   })
 
-  it('内容特效：气泡/星星/流动白点可叠加多选；缺失回落默认气泡+星星，数组按注册序去重，显式空数组=全关', () => {
+  it('霓虹内容：单选 bubbles/stars/dots/none，默认 bubbles', () => {
+    expect([...SLIDER_NEON_CONTENTS]).toEqual(['bubbles', 'stars', 'dots', 'none'])
+    expect(DEFAULT_NEON_CONTENT).toBe('bubbles')
+    for (const id of SLIDER_NEON_CONTENTS) expect(normalizeNeonContent(id)).toBe(id)
+    expect(normalizeNeonContent(undefined)).toBe('bubbles')
+    expect(normalizeNeonContent('plasma')).toBe('bubbles')
+    expect(normalizeNeonContent(42)).toBe('bubbles')
+    expect(normalizeAppearance({}).sliderNeonContent).toBe('bubbles')
+    expect(normalizeAppearance({ sliderNeonContent: 'stars' }).sliderNeonContent).toBe('stars')
+    expect(normalizeAppearance({ sliderNeonContent: 'none' }).sliderNeonContent).toBe('none')
+    expect(normalizeAppearance({ sliderNeonContent: 'dots', sliderContentFx: ['stars'] }).sliderNeonContent).toBe('dots')
+  })
+
+  it('旧 sliderContentFx 数组迁移：新字段优先，否则按 bubbles > stars > dots 取首个，空/无效数组=none', () => {
+    expect(normalizeNeonContent(undefined, ['bubbles', 'stars'])).toBe('bubbles')
+    expect(normalizeNeonContent(undefined, ['stars', 'dots'])).toBe('stars')
+    expect(normalizeNeonContent(undefined, ['dots'])).toBe('dots')
+    expect(normalizeNeonContent(undefined, [])).toBe('none')
+    expect(normalizeNeonContent(undefined, ['plasma'])).toBe('none')
+    expect(normalizeNeonContent(undefined, 'stars')).toBe('bubbles')
+    expect(normalizeNeonContent('invalid', ['dots'])).toBe('dots')
+    expect(normalizeAppearance({ sliderContentFx: ['bubbles', 'stars'] }).sliderNeonContent).toBe('bubbles')
+    expect(normalizeAppearance({ sliderContentFx: ['stars', 'dots'] }).sliderNeonContent).toBe('stars')
+    expect(normalizeAppearance({ sliderContentFx: ['dots'] }).sliderNeonContent).toBe('dots')
+    expect(normalizeAppearance({ sliderContentFx: [] }).sliderNeonContent).toBe('none')
+    expect(normalizeAppearance({ sliderContentFx: ['bubbles', 42, null, 'dots'] }).sliderNeonContent).toBe('bubbles')
+  })
+
+  it('旧 normalizeContentFx 仍可用于旧快照：数组按注册序去重，显式空数组=全关', () => {
     expect(normalizeContentFx(undefined)).toEqual(['bubbles', 'stars'])
     expect(normalizeContentFx('bubbles')).toEqual(['bubbles', 'stars'])
     expect(normalizeContentFx(['stars'])).toEqual(['stars'])
@@ -65,12 +94,22 @@ describe('slider-appearance: 三轴常量与默认值', () => {
     expect(normalizeContentFx(['dots', 'stars', 'bubbles', 'dots', 'plasma'])).toEqual(['bubbles', 'stars', 'dots'])
     expect(normalizeContentFx([])).toEqual([])
     expect(normalizeContentFx(['plasma'])).toEqual([])
-    expect(normalizeAppearance({ sliderContentFx: ['stars'] }).sliderContentFx).toEqual(['stars'])
-    expect(normalizeAppearance({ sliderContentFx: ['dots'] }).sliderContentFx).toEqual(['dots'])
-    expect(normalizeAppearance({ sliderContentFx: ['dots', 'stars'] }).sliderContentFx).toEqual(['stars', 'dots'])
-    expect(normalizeAppearance({ sliderContentFx: [] }).sliderContentFx).toEqual([])
-    expect(normalizeAppearance({ sliderContentFx: 'stars' }).sliderContentFx).toEqual(['bubbles', 'stars'])
-    expect(normalizeAppearance({ sliderContentFx: ['bubbles', 42, null, 'dots'] }).sliderContentFx).toEqual(['bubbles', 'dots'])
+  })
+
+  it('逐模型滑块覆盖：类型、键格式、鲸鱼两态、过滤非法项', () => {
+    expect([...DEEPSEEK_THUMB_STATES]).toEqual(['deepseek', 'deepseek-winter'])
+    expect(thumbOverrideKey('deepseek-official', 'deepseek-v4')).toBe('deepseek-official/deepseek-v4')
+    expect(normalizeThumbOverrides(undefined)).toEqual({})
+    expect(normalizeThumbOverrides(null)).toEqual({})
+    expect(normalizeThumbOverrides([])).toEqual({})
+    expect(normalizeThumbOverrides('x')).toEqual({})
+    expect(normalizeThumbOverrides({})).toEqual({})
+    expect(normalizeThumbOverrides({
+      'p/glm-4': 'glm', 'p/kimi-k2': 'kimi', 'p/ds': 'deepseek-winter', 'p/auto': 'auto',
+      'p/block': 'block', '': 'glm', 'p/bad': 'robot', 'p/num': 42, 'p/nil': null,
+    })).toEqual({
+      'p/glm-4': 'glm', 'p/kimi-k2': 'kimi', 'p/ds': 'deepseek-winter', 'p/auto': 'auto', 'p/block': 'block',
+    })
   })
 })
 

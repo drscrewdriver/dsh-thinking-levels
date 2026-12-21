@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+**每个模型的滑块类型独立 + 霓虹胶囊内容物单选**
+
+- feat(effort-slider): 逐模型滑块覆盖 `sliderThumbByModel`（`{ "provider/model": thumbId }`）——`resolveThumb(mode, model, overrides)` 按「该行覆盖 → 全局 `sliderThumb` → 家族自动匹配」解析；未覆盖的模型默认仍按家族自动匹配（DeepSeek→`deepseek`、GLM→`glm`、Kimi→`kimi` …，未知→`block`），全局钉死后单模型 `auto` 仍回自动匹配；新增 `thumbOverrideKey`、`normalizeThumbOverrides`、`isDeepseekModel`、`DEEPSEEK_THUMB_STATES`。
+- feat(model-panel): 每行思考强度编辑行的滑块下方新增逐模型「滑块」选择器（`src/client/model-thumb-picker.tsx`：`auto`/`block`/10 个 runner，写入整张 `sliderThumbByModel` 映射，`auto` 删除该行 key；乐观生效，宿主拒绝时回滚并用现有 toast 报 `saveFailed`）；DeepSeek 家族行额外显示**原版 ⇄ 冬装**两态按钮（`deepseek` ⇄ `deepseek-winter`），GLM/Kimi 等其它行不显示；只读/不可写时全部禁用。
+- feat(config): `Config` 新增 volatile `sliderThumbByModel`（`z.dict(thumb)`，默认 `{}`）、`sliderNeonContent`（枚举 `bubbles|stars|dots|none`，无 schema default）；`LegacyConfig` 同名无 volatile；`DEFAULT_CONFIG`/`LiveConfig`/`resolveLiveConfig` 同步；旧 `sliderContentFx` 数组保留为过期迁移字段（schema 默认仍是 `['bubbles','stars']` 以把缺省旧配置迁到 `bubbles`）。
+- feat(effort-slider): 霓虹胶囊内容物改为单选 `sliderNeonContent`（`bubbles` 默认 / `stars` / `dots` / `none`）；`drawNeon` 每次只调用一个 painter，`none` 清空后不画且霓虹空闲退回 `data-motion=static`；`data-content-fx` 为单值；旧数组传给 `drawNeon`/`normalizeAppearance` 按 `bubbles > stars > dots` 迁移（`[]`/无识别项→`none`），新字段优先；`sliderEffect` 外层特效与 `sliderParticleShape` 语义不变。
+- feat(appearance-card): 霓虹内容区改为 4 枚 `role=radio`（气泡/星星/流动白点/无），点击写 `sliderNeonContent`；「恢复默认」写回 `bubbles`；全局滑块区更名「默认滑块」并加提示（未单独设置的模型用此默认值，逐模型在模型面板设置）；10 语同步新增 `appearance.contentFx.none`、`appearance.thumbs.hint`、`model.thumb.label`、`model.thumb.auto` 并改写 `appearance.contentFx.hint`/`appearance.thumbs`。
+- docs: `README.md` / `README.zh.md` 更新逐模型滑块、DeepSeek 两态、霓虹单选与旧配置迁移说明。
+- 测试：`tests/slider-appearance.spec.ts`（单选归一化/迁移/覆盖 map）、`tests/config.spec.ts`（两代 schema/默认/volatile/非法值）、`tests/effort-slider-appearance.spec.tsx`（逐模型覆盖解析、只画一种内容、旧数组迁移、`data-content-fx` 单值）、`tests/appearance-card.spec.tsx`（4 单选/写值/只读/重置/旧快照）、`tests/model-thumb-picker.spec.tsx`（选项顺序/回调/两态/禁用）、`tests/model-panel.spec.tsx`（逐模型选择写整张 map、两态、全局钉死+auto、只读、失败回滚）。
+- 未发布：version 仍为 4.17.25，不 bump、不发 npm、不装本机 profile。
+
 ## 4.17.25 (2026-12-20)
 
 **霓虹胶囊内容特效新增「流动白点」层（对齐 dsh-codex-effort-slider 的 High / Max 星尘横穿）**

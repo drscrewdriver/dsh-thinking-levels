@@ -9,7 +9,7 @@
 import { useEffect, useState } from 'react'
 import type { CSSProperties, JSX } from 'react'
 import {
-  DEFAULT_APPEARANCE, DEFAULT_PALETTE, SLIDER_CONTENT_FX, SLIDER_EFFECTS, SLIDER_PARTICLE_SHAPES,
+  DEFAULT_APPEARANCE, DEFAULT_PALETTE, SLIDER_EFFECTS, SLIDER_NEON_CONTENTS, SLIDER_PARTICLE_SHAPES,
   SLIDER_THEMES, SLIDER_THUMBS, SLIDER_TICKS, normalizeParticleSymbol, normalizeSliderColor,
 } from '../slider-appearance.ts'
 import { sliderAppearanceOf } from './effort-slider/appearance.ts'
@@ -20,7 +20,7 @@ import { SliderPreview } from './preview.tsx'
 export type SliderAppearanceField =
   | 'sliderTheme' | 'sliderEffect' | 'sliderThumb'
   | 'sliderColorStart' | 'sliderColorMid' | 'sliderColorMax'
-  | 'sliderTicks' | 'sliderModelRing' | 'sliderParticleShape' | 'sliderParticleSymbol' | 'sliderContentFx'
+  | 'sliderTicks' | 'sliderModelRing' | 'sliderParticleShape' | 'sliderParticleSymbol' | 'sliderNeonContent'
 
 export interface SliderAppearanceCardProps {
   /** Stored config snapshot (or the card's optimistic overlay). */
@@ -50,7 +50,7 @@ const COLOR_ROWS: readonly { field: ColorField; labelKey: string; fallback: stri
 export const APPEARANCE_RESET_FIELDS: readonly SliderAppearanceField[] = [
   'sliderTheme', 'sliderEffect', 'sliderThumb',
   'sliderColorStart', 'sliderColorMid', 'sliderColorMax',
-  'sliderTicks', 'sliderModelRing', 'sliderParticleShape', 'sliderParticleSymbol', 'sliderContentFx',
+  'sliderTicks', 'sliderModelRing', 'sliderParticleShape', 'sliderParticleSymbol', 'sliderNeonContent',
 ]
 
 /** Fields written by 「恢复配色默认」 (the seven palette-facet fields only). */
@@ -266,23 +266,20 @@ export function SliderAppearanceCard({ value, write, writeMany, readonly, t, emb
         <div data-appearance-content-fx="">
           <p style={groupLabelStyle}>{t('appearance.contentFx.title')}</p>
           <p style={hintStyle}>{t('appearance.contentFx.hint')}</p>
-          <div style={cardsStyle}>
-            {SLIDER_CONTENT_FX.map((fx) => {
-              const selected = appearance.sliderContentFx.includes(fx)
+          <div role="radiogroup" aria-label={t('appearance.contentFx.title')} style={cardsStyle}>
+            {SLIDER_NEON_CONTENTS.map((fx) => {
+              const selected = appearance.sliderNeonContent === fx
               return (
                 <button
                   key={fx}
                   type="button"
-                  role="checkbox"
+                  role="radio"
                   aria-checked={selected}
                   data-content-fx-option={fx}
                   disabled={readonly}
                   onClick={() => {
                     if (readonly) return
-                    const next = selected
-                      ? appearance.sliderContentFx.filter((id) => id !== fx)
-                      : [...appearance.sliderContentFx, fx]
-                    write('sliderContentFx', SLIDER_CONTENT_FX.filter((id) => next.includes(id)))
+                    write('sliderNeonContent', fx)
                   }}
                   style={buttonStyle(readonly, optionStyle(selected))}
                 >
@@ -294,6 +291,7 @@ export function SliderAppearanceCard({ value, write, writeMany, readonly, t, emb
         </div>
       )}
       <p style={groupLabelStyle}>{t('appearance.thumbs')}</p>
+      <p style={hintStyle}>{t('appearance.thumbs.hint')}</p>
       <div role="radiogroup" aria-label={t('appearance.thumbs')} data-appearance-thumbs="" style={cardsStyle}>
         {SLIDER_THUMBS.map((thumbId) => {
           const selected = appearance.sliderThumb === thumbId

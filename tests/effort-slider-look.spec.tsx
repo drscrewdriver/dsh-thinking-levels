@@ -288,29 +288,32 @@ describe('effort-slider/particles: 四形状作用于特效与主题粒子', () 
     expect(diamond.fills.filter((f) => f.lines.length === 8 && f.arcs.length === 0).length).toBe(custom.texts.length)
   })
 
-  it('neon 两层分开：气泡恒为圆；星星默认四角星，diamond/star4/custom 切形状', () => {
+  it('neon 单内容：默认只画气泡（恒为圆）；stars 单选时默认四角星，diamond/star4/custom 切形状', () => {
     const base = lookState()
     const circle = record(drawNeon, base)
     expect(circle.rects).toBe(0)
     expect(circle.texts).toHaveLength(0)
-    // Bubbles (6 at this stop): each has a body arc and a highlight arc, no polygon.
+    // Default (bubbles): 6 bubbles at this stop, each a body arc + a highlight arc, no polygon / star.
     const bubbleFills = circle.fills.filter((f) => f.arcs.length > 0 && f.lines.length === 0)
     expect(bubbleFills).toHaveLength(12)
-    // Stars (4): circle keeps the classic warm four-point sparkle.
-    const warm = circle.fills.filter((f) => f.style.startsWith('rgba(255, 250, 240'))
+    expect(circle.fills.filter((f) => f.style.startsWith('rgba(255, 250, 240'))).toHaveLength(0)
+    // Stars chosen alone (4): circle keeps the classic warm four-point sparkle.
+    const starsOnlyState = { ...base, contentFx: 'stars' as const }
+    const stars = record(drawNeon, starsOnlyState)
+    const warm = stars.fills.filter((f) => f.style.startsWith('rgba(255, 250, 240'))
     expect(warm).toHaveLength(4)
     for (const f of warm) expect(f.lines).toHaveLength(16)
-    const custom = record(drawNeon, { ...base, particleShape: 'custom', particleSymbol: '◆' })
+    expect(stars.fills.filter((f) => f.arcs.length > 0)).toHaveLength(0)
+    const custom = record(drawNeon, { ...starsOnlyState, particleShape: 'custom', particleSymbol: '◆' })
     expect(custom.rects).toBe(0)
-    // Bubbles stay circular; only the star layer becomes the custom glyph.
-    expect(custom.fills.filter((f) => f.arcs.length > 0 && f.lines.length === 0)).toHaveLength(12)
+    expect(custom.fills).toHaveLength(0)
     expect(custom.texts).toHaveLength(4)
     expect(custom.texts.every((x) => x.text === '◆')).toBe(true)
-    const diamond = record(drawNeon, { ...base, particleShape: 'diamond' })
+    const diamond = record(drawNeon, { ...starsOnlyState, particleShape: 'diamond' })
     expect(diamond.texts).toHaveLength(0)
     expect(diamond.fills.filter((f) => f.lines.length === 8 && f.arcs.length === 0
       && f.style.startsWith('rgba(255, 250, 240'))).toHaveLength(4)
-    const star = record(drawNeon, { ...base, particleShape: 'star4' })
+    const star = record(drawNeon, { ...starsOnlyState, particleShape: 'star4' })
     expect(star.texts).toHaveLength(0)
     expect(star.fills.filter((f) => f.lines.length === 16 && f.arcs.length === 0
       && f.style.startsWith('rgba(255, 250, 240'))).toHaveLength(4)

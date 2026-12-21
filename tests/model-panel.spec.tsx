@@ -18,6 +18,7 @@ import { ModelPanel } from '../src/client/model-panel.tsx'
 import { EffortSlider } from '../src/client/effort-slider/index.tsx'
 import { ProjectionDataHook } from '../src/client/context-ring.tsx'
 import { completionsCompatConfigurable, effortCompatConfigurable, writeThinkingRow } from '../src/client/card.tsx'
+import { RUNNER_IDS } from '../src/slider-appearance.ts'
 
 // Node environment: the open popup's outside-click listener is the only
 // `document` touch on this render path — a two-method stub keeps the spec off
@@ -118,6 +119,7 @@ interface InstanceFace {
 interface SeatExtras {
   team?: { setEnabled: (sessionId: string, enabled: boolean) => Promise<string | null> }
   subagentScope?: unknown
+  tlScope?: unknown
   useProjection?: (key: string) => unknown
   useSession?: (select: (session: { subagent?: unknown }) => unknown) => unknown
   useSessions?: (select: (state: { byId?: Record<string, { origin?: string }> }) => unknown) => unknown
@@ -537,5 +539,249 @@ describe('ModelPanel sliderModelRing (RS-15)', () => {
     expect((triggerOf(radiation).props.style as Record<string, unknown>).boxShadow).toBe('0 0 0 2px #c04bff, 0 0 10px #c04bff')
     const harness = renderPanel('high', { level: 'high', sliderModelRing: true, sliderTheme: 'harness' })
     expect((triggerOf(harness).props.style as Record<string, unknown>).boxShadow).toBe('0 0 0 2px #b6ecff, 0 0 10px #b6ecff')
+  })
+})
+
+/* ── per-model thumb overrides (sliderThumbByModel) ─────────────────────── */
+
+interface AnyInstance { props: Record<string, unknown> }
+
+function makeThumbDirectory(): unknown {
+  const reasoning = {
+    defaultEffort: 'high',
+    efforts: [{ id: 'auto', name: 'Auto' }, { id: 'low', name: 'Low' }, { id: 'high', name: 'High' }],
+  }
+  const state = {
+    status: 'ready',
+    error: null,
+    current: { provider: 'deepseek-official', model: 'deepseek-v4', reasoningEffort: 'high' },
+    groups: [
+      { id: 'deepseek-official', name: 'DeepSeek', models: [{ id: 'deepseek-v4', name: 'DeepSeek V4', reasoning }] },
+      { id: 'zhipu', name: 'Zhipu', models: [{ id: 'glm-4.6', name: 'GLM-4.6', reasoning }] },
+      { id: 'moonshot', name: 'Moonshot', models: [{ id: 'kimi-k2', name: 'Kimi K2', reasoning }] },
+    ],
+  }
+  return {
+    store: { subscribe: () => () => {}, getSnapshot: () => state },
+    load: () => Promise.resolve(),
+    select: () => Promise.resolve(),
+  }
+}
+
+/** A writable tlScope whose snapshot value follows accepted `set` calls. */
+function makeThumbScope(initial: Record<string, unknown>, accept: () => boolean = () => true) {
+  const calls: { field: string; value: unknown }[] = []
+  const snap: {
+    status: string
+    value: Record<string, unknown>
+    revision: number
+    writable: boolean
+    base: Record<string, unknown>
+    user: Record<string, unknown>
+    mode: string
+  } = {
+    status: 'ready', value: { ...initial }, revision: 1, writable: true, base: {}, user: {}, mode: 'host',
+  }
+  const scope = {
+    getSnapshot: () => snap,
+    subscribe: () => () => {},
+    set: (field: string, value: unknown) => {
+      calls.push({ field, value })
+      if (!accept()) return Promise.resolve(false)
+      snap.value = { ...snap.value, [field]: value }
+      snap.revision += 1
+      return Promise.resolve(true)
+    },
+    unset: () => Promise.resolve(true),
+  }
+  return { scope, calls, snap }
+}
+
+describe('ModelPanel per-model thumb picker (sliderThumbByModel)', () => {
+  const flush = async (): Promise<void> => {
+    await act(async () => { for (let i = 0; i < 8; i += 1) await Promise.resolve() })
+  }
+  const rootOf = (renderer: RendererFace) => renderer.root as {
+    findAllByProps: (m: Record<string, unknown>) => AnyInstance[]
+    findAllByType: (t: unknown) => AnyInstance[]
+    findAll: (p: (n: AnyInstance) => boolean) => AnyInstance[]
+  }
+  const openAll = (tlValue: Record<string, unknown>, tlScope?: unknown): RendererFace => {
+    const renderer = renderPanel('high', tlValue, tlScope === undefined ? {} : { tlScope }, makeThumbDirectory())
+    const trigger = rootOf(renderer).findAllByProps({ 'aria-haspopup': 'dialog' })[0]
+    act(() => { (trigger?.props.onClick as () => void)() })
+    for (let i = 0; i < 5; i += 1) {
+      const toggle = rootOf(renderer).findAllByProps({ 'aria-expanded': false })
+        .find(candidate => candidate.props['aria-label'] === undefined && typeof candidate.props.onClick === 'function')
+      if (toggle === undefined) break
+      act(() => { (toggle.props.onClick as () => void)() })
+    }
+    return renderer
+  }
+  /** Toggle the effort editor of model row `index` (DeepSeek=0, GLM=1, Kimi=2). */
+  const openEffort = (renderer: RendererFace, index: number): void => {
+    const chips = rootOf(renderer).findAllByProps({ 'aria-label': 'input.effort.title' })
+      .filter(candidate => typeof candidate.props.onClick === 'function')
+    expect(chips.length).toBe(3)
+    act(() => { (chips[index]!.props.onClick as (e: { stopPropagation: () => void }) => void)({ stopPropagation: () => {} }) })
+  }
+  const sliderOf = (renderer: RendererFace): AnyInstance | undefined =>
+    rootOf(renderer).findAllByType(EffortSlider)[0]
+  const selectOf = (renderer: RendererFace): AnyInstance | undefined =>
+    rootOf(renderer).findAllByProps({ 'data-model-thumb-select': '' })[0]
+  const whalesOf = (renderer: RendererFace): AnyInstance[] =>
+    rootOf(renderer).findAll(node => node.props?.['data-whale-state'] !== undefined)
+  const choose = (renderer: RendererFace, value: string): void => {
+    const select = selectOf(renderer)
+    act(() => {
+      (select?.props.onChange as (e: { currentTarget: { value: string } }) => void)({ currentTarget: { value } })
+    })
+  }
+
+  it('展开编辑行出现滑块选择器：默认 auto 时 DeepSeek/GLM/Kimi 各自按家族匹配，选项为 auto+block+10 runner', async () => {
+    const { scope } = makeThumbScope({ level: 'high' })
+    const renderer = openAll({ level: 'high' }, scope)
+    openEffort(renderer, 0)
+    expect(sliderOf(renderer)?.props.thumb).toEqual({ kind: 'runner', id: 'deepseek' })
+    const select = selectOf(renderer)
+    expect(select?.props.value).toBe('auto')
+    expect(select?.props.disabled).toBe(false)
+    const options = rootOf(renderer).findAllByType('option')
+    expect(options.map(option => option.props.value)).toEqual(['auto', 'block', ...RUNNER_IDS])
+
+    openEffort(renderer, 1)
+    expect(selectOf(renderer)?.props.value).toBe('auto')
+    expect(sliderOf(renderer)?.props.thumb).toEqual({ kind: 'runner', id: 'glm' })
+    expect(whalesOf(renderer)).toHaveLength(0)
+    expect(sliderOf(renderer)?.props.disabled).toBe(false)
+    await flush()
+    act(() => { (renderer as unknown as { unmount: () => void }).unmount() })
+
+    const second = openAll({ level: 'high' }, makeThumbScope({ level: 'high' }).scope)
+    openEffort(second, 2)
+    expect(selectOf(second)?.props.value).toBe('auto')
+    expect(sliderOf(second)?.props.thumb).toEqual({ kind: 'runner', id: 'kimi' })
+    expect(whalesOf(second)).toHaveLength(0)
+    act(() => { (second as unknown as { unmount: () => void }).unmount() })
+  })
+
+  it('选择只写该模型 key（整张 map 拷贝、其它覆盖保留），乐观生效；auto 删除该 key 回到自动匹配', async () => {
+    const { scope, calls } = makeThumbScope({
+      level: 'high',
+      sliderThumb: 'auto',
+      sliderThumbByModel: { 'deepseek-official/deepseek-v4': 'deepseek-winter', 'zhipu/glm-4.6': 'glm' },
+    })
+    const renderer = openAll({ level: 'high' }, scope)
+    // GLM row: own override shows glm; switching to auto removes only the GLM key.
+    openEffort(renderer, 1)
+    expect(selectOf(renderer)?.props.value).toBe('glm')
+    expect(sliderOf(renderer)?.props.thumb).toEqual({ kind: 'runner', id: 'glm' })
+    choose(renderer, 'auto')
+    expect(calls[0]).toEqual({ field: 'sliderThumbByModel', value: { 'deepseek-official/deepseek-v4': 'deepseek-winter' } })
+    expect(selectOf(renderer)?.props.value).toBe('auto')
+    await flush()
+    // Kimi row: no override yet → auto → pick kimi; the DeepSeek override must survive.
+    openEffort(renderer, 2)
+    expect(selectOf(renderer)?.props.value).toBe('auto')
+    choose(renderer, 'kimi')
+    expect(calls[1]).toEqual({ field: 'sliderThumbByModel', value: { 'deepseek-official/deepseek-v4': 'deepseek-winter', 'moonshot/kimi-k2': 'kimi' } })
+    expect(calls[1]?.field).toBe('sliderThumbByModel')
+    await flush()
+    expect(selectOf(renderer)?.props.value).toBe('kimi')
+    expect(sliderOf(renderer)?.props.thumb).toEqual({ kind: 'runner', id: 'kimi' })
+    // DeepSeek row keeps its own winter override (not touched by the other rows).
+    openEffort(renderer, 0)
+    expect(selectOf(renderer)?.props.value).toBe('deepseek-winter')
+    expect(sliderOf(renderer)?.props.thumb).toEqual({ kind: 'runner', id: 'deepseek-winter' })
+    // Explicit block override is written as-is.
+    choose(renderer, 'block')
+    expect(calls[2]?.value).toEqual({
+      'deepseek-official/deepseek-v4': 'block', 'moonshot/kimi-k2': 'kimi',
+    })
+    expect(sliderOf(renderer)?.props.thumb).toEqual({ kind: 'block' })
+    await flush()
+    act(() => { (renderer as unknown as { unmount: () => void }).unmount() })
+  })
+
+  it('DeepSeek 行有两态按钮：默认原版选中；点冬装写 deepseek-winter 并即时切换，再点原版写回 deepseek；GLM/Kimi 行没有两态', async () => {
+    const { scope, calls } = makeThumbScope({ level: 'high' })
+    const renderer = openAll({ level: 'high' }, scope)
+    openEffort(renderer, 0)
+    let whales = whalesOf(renderer)
+    expect(whales.map(w => w.props['data-whale-state'])).toEqual(['deepseek', 'deepseek-winter'])
+    expect(whales.map(w => w.props['aria-pressed'])).toEqual([true, false])
+    act(() => { (whales[1]?.props.onClick as (e: { stopPropagation: () => void }) => void)({ stopPropagation: () => {} }) })
+    expect(calls[0]).toEqual({ field: 'sliderThumbByModel', value: { 'deepseek-official/deepseek-v4': 'deepseek-winter' } })
+    expect(sliderOf(renderer)?.props.thumb).toEqual({ kind: 'runner', id: 'deepseek-winter' })
+    expect(selectOf(renderer)?.props.value).toBe('deepseek-winter')
+    expect(whalesOf(renderer).map(w => w.props['aria-pressed'])).toEqual([false, true])
+    await flush()
+    whales = whalesOf(renderer)
+    expect(whales.map(w => w.props['aria-pressed'])).toEqual([false, true])
+    act(() => { (whales[0]?.props.onClick as (e: { stopPropagation: () => void }) => void)({ stopPropagation: () => {} }) })
+    expect(calls[1]).toEqual({ field: 'sliderThumbByModel', value: { 'deepseek-official/deepseek-v4': 'deepseek' } })
+    expect(sliderOf(renderer)?.props.thumb).toEqual({ kind: 'runner', id: 'deepseek' })
+    expect(whalesOf(renderer).map(w => w.props['aria-pressed'])).toEqual([true, false])
+    await flush()
+    openEffort(renderer, 1)
+    expect(whalesOf(renderer)).toHaveLength(0)
+    openEffort(renderer, 2)
+    expect(whalesOf(renderer)).toHaveLength(0)
+    act(() => { (renderer as unknown as { unmount: () => void }).unmount() })
+  })
+
+  it('全局滑块钉死时：无覆盖模型沿用全局，单模型 auto 覆盖回自动匹配', async () => {
+    const { scope } = makeThumbScope({
+      level: 'high',
+      sliderThumb: 'block',
+      sliderThumbByModel: { 'zhipu/glm-4.6': 'auto' },
+    })
+    const renderer = openAll({ level: 'high' }, scope)
+    openEffort(renderer, 0)
+    expect(sliderOf(renderer)?.props.thumb).toEqual({ kind: 'block' })
+    expect(selectOf(renderer)?.props.value).toBe('auto')
+    expect(whalesOf(renderer).map(w => w.props['aria-pressed'])).toEqual([false, false])
+    openEffort(renderer, 1)
+    expect(selectOf(renderer)?.props.value).toBe('auto')
+    expect(sliderOf(renderer)?.props.thumb).toEqual({ kind: 'runner', id: 'glm' })
+    openEffort(renderer, 2)
+    expect(sliderOf(renderer)?.props.thumb).toEqual({ kind: 'block' })
+    act(() => { (renderer as unknown as { unmount: () => void }).unmount() })
+  })
+
+  it('只读 scope：选择器与两态按钮全部禁用，强行触发不写宿主', async () => {
+    const { scope, calls, snap } = makeThumbScope({ level: 'high' })
+    snap.writable = false
+    const renderer = openAll({ level: 'high' }, scope)
+    openEffort(renderer, 0)
+    const select = selectOf(renderer)
+    expect(select?.props.disabled).toBe(true)
+    const whales = whalesOf(renderer)
+    expect(whales.every(w => w.props.disabled === true)).toBe(true)
+    choose(renderer, 'glm')
+    act(() => { (whales[1]?.props.onClick as (e: { stopPropagation: () => void }) => void)({ stopPropagation: () => {} }) })
+    await flush()
+    expect(calls).toEqual([])
+    expect(sliderOf(renderer)?.props.thumb).toEqual({ kind: 'runner', id: 'deepseek' })
+    act(() => { (renderer as unknown as { unmount: () => void }).unmount() })
+  })
+
+  it('宿主拒绝写入：重试仍失败后回滚到快照值并弹出保存失败提示', async () => {
+    const { scope, calls } = makeThumbScope({ level: 'high' }, () => false)
+    const renderer = openAll({ level: 'high' }, scope)
+    openEffort(renderer, 0)
+    choose(renderer, 'glm')
+    // Optimistic: the picker and the thumb flip immediately.
+    expect(selectOf(renderer)?.props.value).toBe('glm')
+    expect(sliderOf(renderer)?.props.thumb).toEqual({ kind: 'runner', id: 'glm' })
+    await act(async () => { await new Promise(resolve => { setTimeout(resolve, 450) }) })
+    await flush()
+    expect(calls.length).toBe(2)
+    expect(calls.every(c => c.field === 'sliderThumbByModel')).toBe(true)
+    expect(selectOf(renderer)?.props.value).toBe('auto')
+    expect(sliderOf(renderer)?.props.thumb).toEqual({ kind: 'runner', id: 'deepseek' })
+    expect(json(renderer)).toContain('saveFailed')
+    expect(json(renderer)).toContain('"data-model-toast":1')
+    act(() => { (renderer as unknown as { unmount: () => void }).unmount() })
   })
 })

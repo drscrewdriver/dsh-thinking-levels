@@ -10,7 +10,8 @@ import { RUNNERS, ensureRunnerStyle, runnerCss, runnerKeyframes, runnerStyleId }
 import { resolveThumb } from '../src/client/effort-slider/thumbs.ts'
 import { sliderAppearanceOf } from '../src/client/effort-slider/appearance.ts'
 import { WHALE_RUN_STRIP, WHALE_RUN_STRIP_SRC } from '../src/client/whale-mascot.ts'
-import { DEFAULT_APPEARANCE, RUNNER_IDS, SLIDER_EFFECTS, SLIDER_THUMBS, type RunnerId } from '../src/slider-appearance.ts'
+import { DEFAULT_APPEARANCE, RUNNER_IDS, SLIDER_EFFECTS, SLIDER_THUMBS, type RunnerId, type SliderAppearance } from '../src/slider-appearance.ts'
+import { isDeepseekModel } from '../src/client/effort-slider/thumbs.ts'
 import { THEMES, resolveTheme } from '../src/client/effort-slider/themes/index.ts'
 import { drawMosaic, MOSAIC_THEME, MOSAIC_THEME_ID } from '../src/client/effort-slider/themes/mosaic.tsx'
 import { drawNeon, drawNeonBubbles, drawNeonDots, drawNeonStars, neonFlowDotCount, neonFlowEnergy, neonFlowSpeed, NEON_CSS, NEON_THEME, NEON_THEME_ID } from '../src/client/effort-slider/themes/neon.tsx'
@@ -313,7 +314,7 @@ describe('effort-slider/themes: 主题轴注册与渲染', () => {
   })
 
   it('drawNeon 拆成独立气泡层与星星层：气泡上升、星星漂移闪烁；档位/顶档增多；reduced-motion 冻结；不再有像素星尘', () => {
-    function paintLayer(kind: 'all' | 'bubbles' | 'stars' | 'dots', index: number, top = false, time = 0, reducedMotion = true, contentFx?: readonly ('bubbles' | 'stars' | 'dots')[]) {
+    function paintLayer(kind: 'all' | 'bubbles' | 'stars' | 'dots', index: number, top = false, time = 0, reducedMotion = true, contentFx?: ThemeDrawState['contentFx']) {
       const rects: { style: string }[] = []
       const fills: { style: string; arcs: number[][]; lines: number[] }[] = []
       const strokes: { style: string; arcs: number[][] }[] = []
@@ -373,36 +374,58 @@ describe('effort-slider/themes: 主题轴注册与渲染', () => {
     expect(lowS.starFills).toHaveLength(3)
     expect(highS.starFills).toHaveLength(4)
     expect(topS.starFills).toHaveLength(6)
-    // The composed painter clears once, has no square dust, and paints both layers.
+    // The composed painter clears once, has no square dust, and by default paints bubbles alone.
     const all = paintLayer('all', 3)
     expect(all.rects).toHaveLength(0)
     expect(all.bubbleRims).toHaveLength(highB.bubbleRims.length)
-    expect(all.starFills).toHaveLength(4)
-    expect(all.fills.length).toBe(highB.fills.length + highS.fills.length)
+    expect(all.starFills).toHaveLength(0)
+    expect(all.fills.length).toBe(highB.fills.length)
     expect(NEON_THEME.ambient).toBe(true)
-    // Selectable inner content: each layer can be the only one, or both stacked.
-    const onlyBubbles = paintLayer('all', 3, false, 0, true, ['bubbles'])
+    // Single-choice inner content: any one of bubbles / stars / dots, or none at all.
+    const onlyBubbles = paintLayer('all', 3, false, 0, true, 'bubbles')
     expect(onlyBubbles.bubbleRims).toHaveLength(highB.bubbleRims.length)
     expect(onlyBubbles.starFills).toHaveLength(0)
-    const onlyStars = paintLayer('all', 3, false, 0, true, ['stars'])
+    expect(onlyBubbles.fills).toEqual(all.fills)
+    const onlyStars = paintLayer('all', 3, false, 0, true, 'stars')
     expect(onlyStars.bubbleRims).toHaveLength(0)
     expect(onlyStars.starFills).toHaveLength(highS.starFills.length)
-    const clear = paintLayer('all', 3, false, 0, true, [])
+    expect(onlyStars.fills).toEqual(highS.fills)
+    const onlyDots = paintLayer('all', 3, false, 0, true, 'dots')
+    const directDots = paintLayer('dots', 3, false, 0, true)
+    expect(onlyDots.bubbleRims).toHaveLength(0)
+    expect(onlyDots.starFills).toHaveLength(0)
+    expect(onlyDots.fills.length).toBeGreaterThan(0)
+    expect(onlyDots.fills).toEqual(directDots.fills)
+    const clear = paintLayer('all', 3, false, 0, true, 'none')
     expect(clear.fills).toHaveLength(0)
     expect(clear.strokes).toHaveLength(0)
-    // The slider root reflects the selection and stops its ambient loop when empty.
+    // Legacy stackable arrays migrate by priority bubbles > stars > dots; [] → none.
+    expect(paintLayer('all', 3, false, 0, true, ['stars', 'dots']).fills).toEqual(onlyStars.fills)
+    expect(paintLayer('all', 3, false, 0, true, ['bubbles', 'stars']).fills).toEqual(all.fills)
+    expect(paintLayer('all', 3, false, 0, true, []).fills).toHaveLength(0)
+    // The slider root reflects the single selection and stops its ambient loop for none.
     const both = renderSlider({ kind: 'runner', id: 'deepseek' }, 'neon')
-    expect(both.json.props['data-content-fx']).toBe('bubbles stars')
+    expect(both.json.props['data-content-fx']).toBe('bubbles')
     expect(both.json.props['data-motion']).toBe('live')
     act(() => { both.tree?.unmount() })
-    const starsOnly = renderSlider({ kind: 'runner', id: 'deepseek' }, 'neon', { ...DEFAULT_APPEARANCE, sliderTheme: 'neon', sliderContentFx: ['stars'] })
+    const dotsOnly = renderSlider({ kind: 'runner', id: 'deepseek' }, 'neon', { ...DEFAULT_APPEARANCE, sliderTheme: 'neon', sliderNeonContent: 'dots' })
+    expect(dotsOnly.json.props['data-content-fx']).toBe('dots')
+    expect(dotsOnly.json.props['data-motion']).toBe('live')
+    act(() => { dotsOnly.tree?.unmount() })
+    const starsOnly = renderSlider({ kind: 'runner', id: 'deepseek' }, 'neon', { ...DEFAULT_APPEARANCE, sliderTheme: 'neon', sliderNeonContent: 'stars' })
     expect(starsOnly.json.props['data-content-fx']).toBe('stars')
     expect(starsOnly.json.props['data-motion']).toBe('live')
     act(() => { starsOnly.tree?.unmount() })
-    const none = renderSlider({ kind: 'runner', id: 'deepseek' }, 'neon', { ...DEFAULT_APPEARANCE, sliderTheme: 'neon', sliderContentFx: [] })
+    const none = renderSlider({ kind: 'runner', id: 'deepseek' }, 'neon', { ...DEFAULT_APPEARANCE, sliderTheme: 'neon', sliderNeonContent: 'none' })
     expect(none.json.props['data-content-fx']).toBe('none')
     expect(none.json.props['data-motion']).toBe('static')
     act(() => { none.tree?.unmount() })
+    // Old profile value (stacked array) still renders, normalized to its highest-priority single layer.
+    const legacyProfile = renderSlider({ kind: 'runner', id: 'deepseek' }, 'neon', {
+      ...DEFAULT_APPEARANCE, sliderTheme: 'neon', sliderContentFx: ['bubbles', 'stars'],
+    } as unknown as SliderAppearance)
+    expect(legacyProfile.json.props['data-content-fx']).toBe('bubbles')
+    act(() => { legacyProfile.tree?.unmount() })
     // Reduced motion freezes both layers; live motion moves bubbles and stars.
     expect(paintLayer('bubbles', 2, false, 0, true).bubbleRims).toEqual(paintLayer('bubbles', 2, false, 9876, true).bubbleRims)
     expect(paintLayer('stars', 2, false, 0, true).warmStars).toEqual(paintLayer('stars', 2, false, 9876, true).warmStars)
@@ -429,7 +452,7 @@ describe('effort-slider/themes: 主题轴注册与渲染', () => {
         stroke: () => {},
         fillRect: () => { rects.push(String(ctx.fillStyle)) },
       }
-      const state: ThemeDrawState = { fraction: index / 4, index, count: 5, top, dragging: false, reducedMotion, contentFx: ['dots'] }
+      const state: ThemeDrawState = { fraction: index / 4, index, count: 5, top, dragging: false, reducedMotion, contentFx: 'dots' }
       drawNeonDots(ctx as unknown as CanvasRenderingContext2D, 160, 24, time, state)
       const dotFills = fills.filter((f) => f.arcs.length === 1)
       const cores = dotFills.filter((f, i) => i % 2 === 1)
@@ -487,11 +510,72 @@ describe('effort-slider/themes: 主题轴注册与渲染', () => {
     const frozenA = paintDots(4, true, 0, true)
     const frozenB = paintDots(4, true, 9999, true)
     expect(frozenA.fills).toEqual(frozenB.fills)
-    // Composite stacking: dots can be the only layer, or stack with bubbles/stars.
-    const stacked = renderSlider({ kind: 'runner', id: 'deepseek' }, 'neon', { ...DEFAULT_APPEARANCE, sliderTheme: 'neon', sliderContentFx: ['bubbles', 'stars', 'dots'] })
-    expect(stacked.json.props['data-content-fx']).toBe('bubbles stars dots')
-    expect(stacked.json.props['data-motion']).toBe('live')
-    act(() => { stacked.tree?.unmount() })
+    // Single-choice dots on the live slider.
+    const dots = renderSlider({ kind: 'runner', id: 'deepseek' }, 'neon', { ...DEFAULT_APPEARANCE, sliderTheme: 'neon', sliderNeonContent: 'dots' })
+    expect(dots.json.props['data-content-fx']).toBe('dots')
+    expect(dots.json.props['data-motion']).toBe('live')
+    act(() => { dots.tree?.unmount() })
+  })
+})
+
+describe('effort-slider/thumbs: 每个模型的滑块类型独立 + 默认自动匹配', () => {
+  const deepseek = { provider: 'deepseek-official', modelId: 'deepseek-v4', modelName: 'DeepSeek V4' }
+  const glm = { provider: 'zhipu', modelId: 'glm-4.6', modelName: 'GLM-4.6' }
+  const kimi = { provider: 'moonshot', modelId: 'kimi-k2', modelName: 'Kimi K2' }
+  const unknown = { provider: 'local', modelId: 'mystery', modelName: 'Mystery' }
+
+  it('无覆盖时按家族自动匹配：DeepSeek→deepseek、GLM→glm、Kimi→kimi，未知→方块', () => {
+    expect(resolveThumb('auto', deepseek)).toEqual({ kind: 'runner', id: 'deepseek' })
+    expect(resolveThumb('auto', glm)).toEqual({ kind: 'runner', id: 'glm' })
+    expect(resolveThumb('auto', kimi)).toEqual({ kind: 'runner', id: 'kimi' })
+    expect(resolveThumb('auto', unknown)).toEqual({ kind: 'block' })
+    expect(resolveThumb('auto', deepseek, {})).toEqual({ kind: 'runner', id: 'deepseek' })
+    // 仅凭显示名 / provider 也能识别
+    expect(resolveThumb('auto', { provider: 'moonshot', modelId: 'x', modelName: 'Kimi Latest' })).toEqual({ kind: 'runner', id: 'kimi' })
+    expect(resolveThumb('auto', { provider: 'zhipu', modelId: 'x' })).toEqual({ kind: 'runner', id: 'glm' })
+  })
+
+  it('单模型覆盖只影响该 provider/model，其它模型保持家族匹配', () => {
+    const overrides = {
+      'zhipu/glm-4.6': 'glm' as const,
+      'zhipu/glm-5': 'kimi' as const,
+      'deepseek-official/deepseek-v4': 'deepseek-winter' as const,
+    }
+    expect(resolveThumb('auto', { provider: 'zhipu', modelId: 'glm-4.6' }, overrides)).toEqual({ kind: 'runner', id: 'glm' })
+    expect(resolveThumb('auto', { provider: 'zhipu', modelId: 'glm-5' }, overrides)).toEqual({ kind: 'runner', id: 'kimi' })
+    expect(resolveThumb('auto', kimi, overrides)).toEqual({ kind: 'runner', id: 'kimi' })
+    expect(resolveThumb('auto', deepseek, overrides)).toEqual({ kind: 'runner', id: 'deepseek-winter' })
+    expect(resolveThumb('auto', deepseek, { 'other/deepseek-v4': 'block' })).toEqual({ kind: 'runner', id: 'deepseek' })
+  })
+
+  it('显式 block / runner / deepseek-winter 生效；鲸鱼两态可互换', () => {
+    expect(resolveThumb('auto', glm, { 'zhipu/glm-4.6': 'block' })).toEqual({ kind: 'block' })
+    expect(resolveThumb('auto', glm, { 'zhipu/glm-4.6': 'glm' })).toEqual({ kind: 'runner', id: 'glm' })
+    expect(resolveThumb('block', deepseek, { 'deepseek-official/deepseek-v4': 'deepseek' })).toEqual({ kind: 'runner', id: 'deepseek' })
+    expect(resolveThumb('deepseek', deepseek, { 'deepseek-official/deepseek-v4': 'deepseek-winter' })).toEqual({ kind: 'runner', id: 'deepseek-winter' })
+    expect(resolveThumb('deepseek-winter', deepseek, { 'deepseek-official/deepseek-v4': 'deepseek' })).toEqual({ kind: 'runner', id: 'deepseek' })
+  })
+
+  it('全局钉死后，单模型 auto 仍回自动匹配；无覆盖时沿用全局', () => {
+    const overrides = { 'zhipu/glm-4.6': 'auto' as const }
+    expect(resolveThumb('block', glm, overrides)).toEqual({ kind: 'runner', id: 'glm' })
+    expect(resolveThumb('block', kimi, overrides)).toEqual({ kind: 'block' })
+    expect(resolveThumb('deepseek-winter', kimi, overrides)).toEqual({ kind: 'runner', id: 'deepseek-winter' })
+    expect(resolveThumb('block', glm, { 'zhipu/glm-4.6': 'auto' as never })).toEqual({ kind: 'runner', id: 'glm' })
+  })
+
+  it('缺少 provider 或 modelId 时不查覆盖（预览/不完整模型行）', () => {
+    expect(resolveThumb('auto', { provider: 'zhipu', modelId: 'glm-4.6' }, { '/': 'block' })).toEqual({ kind: 'runner', id: 'glm' })
+    expect(resolveThumb('auto', { modelId: 'glm-4.6' }, { 'zhipu/glm-4.6': 'block' })).toEqual({ kind: 'runner', id: 'glm' })
+    expect(resolveThumb('auto', { provider: 'zhipu', modelId: 'glm-4.6' }, { 'zhipu/glm-4.6': 'block' })).toEqual({ kind: 'block' })
+  })
+
+  it('isDeepseekModel：只在 DeepSeek 家族行返回 true（两态按钮只给这类行）', () => {
+    expect(isDeepseekModel(deepseek)).toBe(true)
+    expect(isDeepseekModel({ provider: 'gateway', modelId: 'x', modelName: 'deepseek-chat' })).toBe(true)
+    expect(isDeepseekModel(glm)).toBe(false)
+    expect(isDeepseekModel(kimi)).toBe(false)
+    expect(isDeepseekModel(unknown)).toBe(false)
   })
 })
 

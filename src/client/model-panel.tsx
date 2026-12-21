@@ -44,10 +44,15 @@ import type { SettingsScope } from './scope-face.ts'
 import { ContextRing } from './context-ring.tsx'
 import { EffortSlider } from './effort-slider/index.tsx'
 import { sliderAppearanceOf } from './effort-slider/appearance.ts'
-import { resolveThumb } from './effort-slider/thumbs.ts'
+import { isDeepseekModel, resolveThumb } from './effort-slider/thumbs.ts'
+import { ModelThumbPicker } from './model-thumb-picker.tsx'
+import { setWithRetry } from './settings-write.ts'
 import { nearestEffortStopIndex, orderEffortsForSlider } from '../thinking-level.ts'
 import { resolveTheme } from './effort-slider/themes/index.ts'
-import { paletteColorAt, resolveSliderPalette } from '../slider-appearance.ts'
+import {
+  normalizeThumbOverrides, paletteColorAt, resolveSliderPalette, thumbOverrideKey,
+  type SliderThumbId, type SliderThumbOverrideMap,
+} from '../slider-appearance.ts'
 import { CONTEXT_WINDOW_PRESETS, formatContextWindow, validateContextWindow } from '../context-window.ts'
 import { TeamModeRow } from './team-mode-row.tsx'
 import type { TeamSwitchFace } from './team-mode-row.tsx'
@@ -559,6 +564,15 @@ export function ModelPanel({
     : undefined) ?? true
   /** The configured slider appearance; each axis independently falls back to its default. */
   const sliderAppearance = sliderAppearanceOf(tlSnapshot.status === 'ready' ? tlSnapshot.value : undefined)
+  /** Stored per-model thumb overrides (volatile `sliderThumbByModel`), sanitized. */
+  const thumbOverrides = normalizeThumbOverrides(tlSnapshot.status === 'ready'
+    ? (tlSnapshot.value as { sliderThumbByModel?: unknown } | undefined)?.sliderThumbByModel
+    : undefined)
+  /** Optimistic overlay while a `sliderThumbByModel` write is in flight; null = follow the snapshot. */
+  const [pendingThumbs, setPendingThumbs] = useState<SliderThumbOverrideMap | null>(null)
+  const thumbSeqRef = useRef(0)
+  const effectiveThumbs = pendingThumbs ?? thumbOverrides
+  const thumbWritable = tlSnapshot.status === 'ready' && tlSnapshot.writable && tlScope !== undefined
 
   /**
    * The effort explicitly picked in THIS mount — the authoritative intent
@@ -804,6 +818,29 @@ export function ModelPanel({
       })
   }
 
+  /**
+   * Write one model line's thumb override into the whole `sliderThumbByModel`
+   * map (`null` removes the key → auto). Optimistic: the picker and thumb
+   * update at once; a failed/refused write drops the overlay (back to the
+   * snapshot) and reports through the panel toast. Only the latest pick's
+   * settlement may clear the overlay.
+   */
+  const writeModelThumb = (provider: string, model: string, thumb: SliderThumbId | null): void => {
+    if (!thumbWritable || tlScope === undefined) return
+    const key = thumbOverrideKey(provider, model)
+    const next: SliderThumbOverrideMap = { ...(pendingThumbs ?? thumbOverrides) }
+    if (thumb === null) delete next[key]
+    else next[key] = thumb
+    const seq = thumbSeqRef.current + 1
+    thumbSeqRef.current = seq
+    setPendingThumbs(next)
+    void setWithRetry(tlScope, 'sliderThumbByModel', next).then((result) => {
+      if (thumbSeqRef.current !== seq) return
+      setPendingThumbs(null)
+      if (!result.ok) reportFailure(t('saveFailed'))
+    })
+  }
+
   const triggerLabel = current?.name ?? state.current?.model ?? t('model.panel.choose')
 
   const currentReasoning = current?.model.reasoning
@@ -940,6 +977,8 @@ export function ModelPanel({
                         const lineStops = model.reasoning === undefined
                           ? []
                           : orderEffortsForSlider(model.reasoning.efforts)
+                        const lineModel = { provider: group.id, modelId: model.id, modelName: model.name }
+                        const lineThumb = resolveThumb(sliderAppearance.sliderThumb, lineModel, effectiveThumbs)
                         const lineEffortName = lineEffort === undefined
                           ? t('input.effort.default')
                           : lineStops.find(stop => stop.id === lineEffort)?.name ?? lineEffort
@@ -1007,11 +1046,17 @@ export function ModelPanel({
                                   theme={sliderAppearance.sliderTheme}
                                   effect={sliderAppearance.sliderEffect}
                                   appearance={sliderAppearance}
-                                  thumb={resolveThumb(sliderAppearance.sliderThumb, {
-                                    provider: group.id, modelId: model.id, modelName: model.name,
-                                  })}
+                                  thumb={lineThumb}
                                   disabled={busy}
                                   onCommit={id => chooseEffort(group.id, model.id, id)}
+                                  t={t}
+                                />
+                                <ModelThumbPicker
+                                  effectiveThumb={lineThumb}
+                                  override={effectiveThumbs[thumbOverrideKey(group.id, model.id)]}
+                                  isDeepseek={isDeepseekModel(lineModel)}
+                                  disabled={busy || !thumbWritable}
+                                  onPick={thumb => writeModelThumb(group.id, model.id, thumb)}
                                   t={t}
                                 />
                               </div>

@@ -3,8 +3,9 @@
 # @bdd-anchor: BlockThumbSpec
 # @bdd-anchor: ThumbSpec
 # @bdd-anchor: ThumbModel
+# @bdd-anchor: isDeepseekModel
 # @bdd-anchor: resolveThumb
-# @bdd-hash: 43a81231a77c
+# @bdd-hash: a9b93b58fc5c
 
 Feature: client/effort-slider/thumbs
   作为本仓维护者
@@ -13,7 +14,7 @@ Feature: client/effort-slider/thumbs
 
   Scenario: 【现状】client/effort-slider/thumbs 的导出面与锚点一致
     Given 源码文件 "src/client/effort-slider/thumbs.ts" 存在于当前工作树
-    And 其导出面包含 `RunnerThumbSpec`、`BlockThumbSpec`、`ThumbSpec`、`ThumbModel`、`resolveThumb`
+    And 其导出面包含 `RunnerThumbSpec`、`BlockThumbSpec`、`ThumbSpec`、`ThumbModel`、`isDeepseekModel`、`resolveThumb`
     When 运行本仓门禁测试（含 bdd-anchors 核对）
     Then 镜像 bdd/src/client/effort-slider/thumbs.feature 的锚点与源码导出一一对应
 

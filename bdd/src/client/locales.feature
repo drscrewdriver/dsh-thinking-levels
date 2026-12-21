@@ -5,7 +5,7 @@
 # @bdd-anchor: ja
 # @bdd-anchor: ko
 # @bdd-anchor: fr
-# @bdd-hash: 39366d070931
+# @bdd-hash: 6fd85720a98e
 
 Feature: client/locales
   作为本仓维护者

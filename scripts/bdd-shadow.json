@@ -12,9 +12,9 @@
     ".cjs"
   ],
   "expect": {
-    "files": 62,
-    "mirrors": 62,
-    "anchors": 261
+    "files": 63,
+    "mirrors": 63,
+    "anchors": 264
   },
   "mirrors": [
     {
@@ -176,6 +176,10 @@
     {
       "src": "src/client/model-panel.tsx",
       "mirror": "bdd/src/client/model-panel.feature"
+    },
+    {
+      "src": "src/client/model-thumb-picker.tsx",
+      "mirror": "bdd/src/client/model-thumb-picker.feature"
     },
     {
       "src": "src/client/preview.tsx",

@@ -5,7 +5,7 @@
 # @bdd-anchor: drawNeonStars
 # @bdd-anchor: NEON_FLOW_DOT_COUNT
 # @bdd-anchor: NEON_FLOW_ENERGY_START
-# @bdd-hash: 5c77062b3140
+# @bdd-hash: 7187236f727f
 
 Feature: client/effort-slider/themes/neon
   作为本仓维护者

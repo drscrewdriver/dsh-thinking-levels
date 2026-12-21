@@ -13,7 +13,7 @@ import { SliderAppearanceCard, APPEARANCE_RESET_FIELDS, PALETTE_RESET_FIELDS } f
 import type { SliderAppearanceField } from '../src/client/appearance-card.tsx'
 import { SliderPreview, PREVIEW_STOPS } from '../src/client/preview.tsx'
 import { EffortSlider } from '../src/client/effort-slider/index.tsx'
-import { DEFAULT_APPEARANCE, DEFAULT_PALETTE, SLIDER_CONTENT_FX, SLIDER_EFFECTS, SLIDER_PARTICLE_SHAPES, SLIDER_THEMES, SLIDER_THUMBS, SLIDER_TICKS } from '../src/slider-appearance.ts'
+import { DEFAULT_APPEARANCE, DEFAULT_PALETTE, SLIDER_NEON_CONTENTS, SLIDER_EFFECTS, SLIDER_PARTICLE_SHAPES, SLIDER_THEMES, SLIDER_THUMBS, SLIDER_TICKS } from '../src/slider-appearance.ts'
 
 const t = (key: string): string => key
 const headChildren: { tag: string; id: string; textContent: string }[] = []
@@ -153,7 +153,7 @@ describe('SliderAppearanceCard: 主题卡 + 恢复默认 + 只读', () => {
   })
 
   it('恢复默认写回 DEFAULT_APPEARANCE 全部 11 字段（三轴 + 七字段配色 + 霓虹内容特效）', () => {
-    const { tree, writes, json } = renderCard({ sliderTheme: 'neon', sliderEffect: 'nova', sliderThumb: 'claude', sliderColorStart: '#ff0000', sliderColorMid: '#00ff00', sliderColorMax: '#0000ff', sliderTicks: 'hidden', sliderModelRing: true, sliderParticleShape: 'custom', sliderParticleSymbol: '★', sliderContentFx: ['stars'] })
+    const { tree, writes, json } = renderCard({ sliderTheme: 'neon', sliderEffect: 'nova', sliderThumb: 'claude', sliderColorStart: '#ff0000', sliderColorMid: '#00ff00', sliderColorMax: '#0000ff', sliderTicks: 'hidden', sliderModelRing: true, sliderParticleShape: 'custom', sliderParticleSymbol: '★', sliderNeonContent: 'stars' })
     const reset = findAll(json, (n) => n.props['data-appearance-reset'] !== undefined)[0]
     expect(reset?.props['disabled']).toBe(false)
     act(() => { (reset?.props['onClick'] as () => void)() })
@@ -168,9 +168,9 @@ describe('SliderAppearanceCard: 主题卡 + 恢复默认 + 只读', () => {
       { field: 'sliderModelRing', value: DEFAULT_APPEARANCE.sliderModelRing },
       { field: 'sliderParticleShape', value: DEFAULT_APPEARANCE.sliderParticleShape },
       { field: 'sliderParticleSymbol', value: DEFAULT_APPEARANCE.sliderParticleSymbol },
-      { field: 'sliderContentFx', value: DEFAULT_APPEARANCE.sliderContentFx },
+      { field: 'sliderNeonContent', value: DEFAULT_APPEARANCE.sliderNeonContent },
     ])
-    expect(writes.map((w) => w.value)).toEqual(['radiation', 'none', 'auto', '', '', '', 'lit', false, 'circle', '✦', ['bubbles', 'stars']])
+    expect(writes.map((w) => w.value)).toEqual(['radiation', 'none', 'auto', '', '', '', 'lit', false, 'circle', '✦', 'bubbles'])
     act(() => { tree.unmount() })
   })
 
@@ -616,7 +616,7 @@ describe('SliderAppearanceCard: 批量重置走 writeMany（串行宿主写入�
     expect(batches).toHaveLength(2)
     expect(batches[0]).toEqual(PALETTE_RESET_FIELDS.map((field) => ({ field, value: DEFAULT_PALETTE[field] })))
     expect(batches[1]).toEqual(APPEARANCE_RESET_FIELDS.map((field) => ({ field, value: DEFAULT_APPEARANCE[field as keyof typeof DEFAULT_APPEARANCE] })))
-    expect(batches[1]?.map((e) => e.field)).toEqual(['sliderTheme', 'sliderEffect', 'sliderThumb', 'sliderColorStart', 'sliderColorMid', 'sliderColorMax', 'sliderTicks', 'sliderModelRing', 'sliderParticleShape', 'sliderParticleSymbol', 'sliderContentFx'])
+    expect(batches[1]?.map((e) => e.field)).toEqual(['sliderTheme', 'sliderEffect', 'sliderThumb', 'sliderColorStart', 'sliderColorMid', 'sliderColorMax', 'sliderTicks', 'sliderModelRing', 'sliderParticleShape', 'sliderParticleSymbol', 'sliderNeonContent'])
     act(() => { tree.unmount() })
   })
 })
@@ -646,7 +646,7 @@ describe('SliderAppearanceDrawer 接线：恢复默认串行写宿主', () => {
     expect(calls).toEqual([{ field: 'sliderTheme', value: 'radiation' }])
     for (let k = 0; k < APPEARANCE_RESET_FIELDS.length * 8; k += 1) await Promise.resolve()
     expect(calls.map((c) => c.field)).toEqual([...APPEARANCE_RESET_FIELDS])
-    expect(calls.map((c) => c.value)).toEqual(['radiation', 'none', 'auto', '', '', '', 'lit', false, 'circle', '✦', ['bubbles', 'stars']])
+    expect(calls.map((c) => c.value)).toEqual(['radiation', 'none', 'auto', '', '', '', 'lit', false, 'circle', '✦', 'bubbles'])
     act(() => { tree.unmount() })
   })
 })
@@ -714,64 +714,78 @@ describe('SliderAppearanceDrawer: 独立可折叠抽屉', () => {
   })
 })
 
-describe('SliderAppearanceCard: 霓虹胶囊内容特效（4.17.24）', () => {
+describe('SliderAppearanceCard: 霓虹胶囊内容单选', () => {
   const options = (json: unknown) => findAll(json, (n) => n.props['data-content-fx-option'] !== undefined)
   const click = (el: Node | undefined) => { act(() => { (el?.props['onClick'] as () => void)() }) }
 
-  it('仅 neon 主题显示气泡/星星/流动白点多选；默认前两枚选中、白点未选，预览根节点带 data-content-fx', () => {
+  it('仅 neon 主题显示气泡/星星/流动白点/无 四枚单选；默认气泡选中，预览根节点带 data-content-fx', () => {
     const rad = renderCard({ sliderTheme: 'radiation' })
     expect(options(rad.json)).toHaveLength(0)
     expect(findAll(rad.json, (n) => n.props['data-appearance-content-fx'] !== undefined)).toHaveLength(0)
     act(() => { rad.tree.unmount() })
     const { tree, json } = renderCard({ sliderTheme: 'neon' })
     const opts = options(json)
-    expect(opts.map((o) => o.props['data-content-fx-option'])).toEqual([...SLIDER_CONTENT_FX])
-    expect(opts.every((o) => o.props['role'] === 'checkbox')).toBe(true)
-    expect(opts.map((o) => o.props['aria-checked'])).toEqual([true, true, false])
-    expect(opts.map((o) => o.children?.[0])).toEqual(['appearance.contentFx.bubbles', 'appearance.contentFx.stars', 'appearance.contentFx.dots'])
-    expect(findAll(json, (n) => n.props.role === 'slider')[0]?.props['data-content-fx']).toBe('bubbles stars')
+    expect(opts.map((o) => o.props['data-content-fx-option'])).toEqual([...SLIDER_NEON_CONTENTS])
+    expect(opts.every((o) => o.props['role'] === 'radio')).toBe(true)
+    expect(opts.map((o) => o.props['aria-checked'])).toEqual([true, false, false, false])
+    expect(opts.map((o) => o.children?.[0])).toEqual(['appearance.contentFx.bubbles', 'appearance.contentFx.stars', 'appearance.contentFx.dots', 'appearance.contentFx.none'])
+    expect(opts.every((o) => o.props['disabled'] === false)).toBe(true)
+    expect(findAll(json, (n) => n.props.role === 'slider')[0]?.props['data-content-fx']).toBe('bubbles')
+    const group = findAll(json, (n) => n.props['data-appearance-content-fx'] !== undefined)[0]
+    const radioGroup = findAll(group, (n) => n.props.role === 'radiogroup')
+    expect(radioGroup).toHaveLength(1)
     act(() => { tree.unmount() })
   })
 
-  it('点选可叠加/可单独/可全关，写出规范顺序的 sliderContentFx 数组', () => {
-    const both = renderCard({ sliderTheme: 'neon' })
-    click(options(both.json).find((o) => o.props['data-content-fx-option'] === 'bubbles'))
-    expect(both.writes).toEqual([{ field: 'sliderContentFx', value: ['stars'] }])
-    act(() => { both.tree.unmount() })
-    const onlyStars = renderCard({ sliderTheme: 'neon', sliderContentFx: ['stars'] })
-    const opts = options(onlyStars.json)
-    expect(opts.map((o) => o.props['aria-checked'])).toEqual([false, true, false])
-    click(opts.find((o) => o.props['data-content-fx-option'] === 'bubbles'))
-    expect(onlyStars.writes).toEqual([{ field: 'sliderContentFx', value: ['bubbles', 'stars'] }])
-    act(() => { onlyStars.tree.unmount() })
-    // The flowing white-dot layer is an independent checkbox: enable it on top of the default pair.
-    const withDots = renderCard({ sliderTheme: 'neon' })
-    const dotOption = options(withDots.json).find((o) => o.props['data-content-fx-option'] === 'dots')
-    expect(dotOption?.props['aria-checked']).toBe(false)
-    click(dotOption)
-    expect(withDots.writes).toEqual([{ field: 'sliderContentFx', value: ['bubbles', 'stars', 'dots'] }])
-    act(() => { withDots.tree.unmount() })
-    // `dots` alone can be selected, and deselecting bubbles from {bubbles,dots} leaves dots.
-    const dotsOnly = renderCard({ sliderTheme: 'neon', sliderContentFx: ['dots'] })
-    expect(options(dotsOnly.json).map((o) => o.props['aria-checked'])).toEqual([false, false, true])
-    expect(findAll(dotsOnly.json, (n) => n.props.role === 'slider')[0]?.props['data-content-fx']).toBe('dots')
-    click(options(dotsOnly.json).find((o) => o.props['data-content-fx-option'] === 'stars'))
-    expect(dotsOnly.writes).toEqual([{ field: 'sliderContentFx', value: ['stars', 'dots'] }])
-    act(() => { dotsOnly.tree.unmount() })
-    const none = renderCard({ sliderTheme: 'neon', sliderContentFx: [] })
-    expect(findAll(none.json, (n) => n.props.role === 'slider')[0]?.props['data-content-fx']).toBe('none')
-    click(options(none.json).find((o) => o.props['data-content-fx-option'] === 'stars'))
-    expect(none.writes).toEqual([{ field: 'sliderContentFx', value: ['stars'] }])
-    act(() => { none.tree.unmount() })
+  it('点选即写单个 sliderNeonContent 标量（气泡/星星/白点/无），重选已选项仍写当前值而非取消', () => {
+    const initial = renderCard({ sliderTheme: 'neon' })
+    click(options(initial.json).find((o) => o.props['data-content-fx-option'] === 'stars'))
+    expect(initial.writes).toEqual([{ field: 'sliderNeonContent', value: 'stars' }])
+    act(() => { initial.tree.unmount() })
+    // 默认即气泡：再点气泡仍写 'bubbles'（单选，不会清空成 none）
+    const stay = renderCard({ sliderTheme: 'neon' })
+    click(options(stay.json).find((o) => o.props['data-content-fx-option'] === 'bubbles'))
+    expect(stay.writes).toEqual([{ field: 'sliderNeonContent', value: 'bubbles' }])
+    act(() => { stay.tree.unmount() })
+    for (const id of SLIDER_NEON_CONTENTS) {
+      const card = renderCard({ sliderTheme: 'neon', sliderNeonContent: id })
+      expect(options(card.json).map((o) => o.props['aria-checked'])).toEqual(SLIDER_NEON_CONTENTS.map((entry) => entry === id))
+      expect(findAll(card.json, (n) => n.props.role === 'slider')[0]?.props['data-content-fx']).toBe(id)
+      click(options(card.json).find((o) => o.props['data-content-fx-option'] === 'dots'))
+      expect(card.writes).toEqual([{ field: 'sliderNeonContent', value: 'dots' }])
+      act(() => { card.tree.unmount() })
+    }
   })
 
-  it('readonly 禁用三枚内容选项，强行触发也不写值', () => {
-    const { tree, writes, json } = renderCard({ sliderTheme: 'neon', sliderContentFx: ['bubbles', 'stars'] }, { readonly: true })
+  it('旧 sliderContentFx 数组快照迁移为单选显示：默认 bubbles、[] → none', () => {
+    const legacy = renderCard({ sliderTheme: 'neon', sliderContentFx: ['stars', 'dots'] })
+    expect(options(legacy.json).map((o) => o.props['aria-checked'])).toEqual([false, true, false, false])
+    expect(findAll(legacy.json, (n) => n.props.role === 'slider')[0]?.props['data-content-fx']).toBe('stars')
+    act(() => { legacy.tree.unmount() })
+    const empty = renderCard({ sliderTheme: 'neon', sliderContentFx: [] })
+    expect(options(empty.json).map((o) => o.props['aria-checked'])).toEqual([false, false, false, true])
+    expect(findAll(empty.json, (n) => n.props.role === 'slider')[0]?.props['data-content-fx']).toBe('none')
+    act(() => { empty.tree.unmount() })
+  })
+
+  it('readonly 禁用四枚内容选项，强行触发也不写值', () => {
+    const { tree, writes, json } = renderCard({ sliderTheme: 'neon', sliderNeonContent: 'bubbles' }, { readonly: true })
     const opts = options(json)
-    expect(opts).toHaveLength(3)
+    expect(opts).toHaveLength(4)
     expect(opts.every((o) => o.props['disabled'] === true)).toBe(true)
     for (const o of opts) click(o)
     expect(writes).toEqual([])
+    act(() => { tree.unmount() })
+  })
+
+  it('默认滑块标题与提示：未单独设置的模型用此默认值，逐模型在模型面板设置', () => {
+    const { tree, json } = renderCard({})
+    const group = findAll(json, (n) => n.props['data-appearance-thumbs'] !== undefined)[0]
+    expect(group?.props.role).toBe('radiogroup')
+    const texts: string[] = []
+    walk(json, (n) => { if (typeof n.children?.[0] === 'string') texts.push(n.children[0] as string) })
+    expect(texts).toContain('appearance.thumbs')
+    expect(texts).toContain('appearance.thumbs.hint')
     act(() => { tree.unmount() })
   })
 })

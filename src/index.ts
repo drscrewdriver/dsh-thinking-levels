@@ -62,8 +62,9 @@ import {
 import { describeSettings, readSection, readSectionOf, resolveNamespaceOf } from './settings-read.ts'
 import { registerThinkCommand, type ThinkCommandDeps } from './tui-command.ts'
 import {
-  DEFAULT_APPEARANCE, DEFAULT_CONTENT_FX, DEFAULT_PALETTE, SLIDER_CONTENT_FX, SLIDER_EFFECTS, SLIDER_PARTICLE_SHAPES, SLIDER_THEMES, SLIDER_THUMBS, SLIDER_TICKS,
-  type SliderContentFxId, type SliderEffectId, type SliderParticleShapeId, type SliderThemeId, type SliderThumbId, type SliderTicksId,
+  DEFAULT_APPEARANCE, DEFAULT_CONTENT_FX, DEFAULT_PALETTE, SLIDER_CONTENT_FX, SLIDER_EFFECTS, SLIDER_NEON_CONTENTS, SLIDER_PARTICLE_SHAPES, SLIDER_THEMES, SLIDER_THUMBS, SLIDER_TICKS,
+  normalizeNeonContent, normalizeThumbOverrides,
+  type SliderContentFxId, type SliderEffectId, type SliderNeonContentId, type SliderParticleShapeId, type SliderThemeId, type SliderThumbId, type SliderThumbOverrideMap, type SliderTicksId,
 } from './slider-appearance.ts'
 
 /** One configurer-confirmed capability override for a `provider/model` key. */
@@ -155,8 +156,12 @@ export interface ThinkingLevelsConfig {
   sliderParticleShape: SliderParticleShapeId | Volatile<SliderParticleShapeId>
   /** Glyph drawn when `sliderParticleShape` is `custom` (default `✦`). */
   sliderParticleSymbol: string | Volatile<string>
-  /** Stackable neon-capsule content effects (`bubbles`, `stars`); default both. */
-  sliderContentFx: SliderContentFxId[] | Volatile<SliderContentFxId[]>
+  /** Single neon-capsule inner content (`bubbles` default, `stars`, `dots`, `none`). */
+  sliderNeonContent?: SliderNeonContentId | Volatile<SliderNeonContentId>
+  /** Per-model thumb overrides keyed `provider/model`; unset models follow `sliderThumb`. */
+  sliderThumbByModel: SliderThumbOverrideMap | Volatile<SliderThumbOverrideMap>
+  /** Legacy (≤4.17.25) stackable content list; accepted for migration only. */
+  sliderContentFx?: SliderContentFxId[]
   /** Configurer-confirmed capability overrides, keyed `provider/model`. */
   models: Record<string, ModelCapabilityOverride>
   /**
@@ -210,7 +215,11 @@ export const Config = z.object({
   sliderModelRing: z.boolean().default(DEFAULT_PALETTE.sliderModelRing).volatile(),
   sliderParticleShape: z.union([...SLIDER_PARTICLE_SHAPES]).default(DEFAULT_PALETTE.sliderParticleShape).volatile(),
   sliderParticleSymbol: z.string().default(DEFAULT_PALETTE.sliderParticleSymbol).volatile(),
-  sliderContentFx: z.array(z.union([...SLIDER_CONTENT_FX])).default([...DEFAULT_CONTENT_FX]).volatile(),
+  sliderNeonContent: z.union([...SLIDER_NEON_CONTENTS]).volatile(),
+  sliderThumbByModel: z.dict(z.union([...SLIDER_THUMBS])).default({}).volatile(),
+  // Schema keeps the old default so a missing legacy field migrates to the
+  // old default selection (bubbles); an explicit `[]` still means `none`.
+  sliderContentFx: z.array(z.union([...SLIDER_CONTENT_FX])).default([...DEFAULT_CONTENT_FX]),
   defaultPricing: defaultPricingSchema.volatile(),
   models: modelsSchema,
 })
@@ -243,6 +252,8 @@ export const LegacyConfig = z.object({
   sliderModelRing: z.boolean().default(DEFAULT_PALETTE.sliderModelRing),
   sliderParticleShape: z.union([...SLIDER_PARTICLE_SHAPES]).default(DEFAULT_PALETTE.sliderParticleShape),
   sliderParticleSymbol: z.string().default(DEFAULT_PALETTE.sliderParticleSymbol),
+  sliderNeonContent: z.union([...SLIDER_NEON_CONTENTS]),
+  sliderThumbByModel: z.dict(z.union([...SLIDER_THUMBS])).default({}),
   sliderContentFx: z.array(z.union([...SLIDER_CONTENT_FX])).default([...DEFAULT_CONTENT_FX]),
   defaultPricing: defaultPricingSchema,
   models: modelsSchema,
@@ -261,6 +272,7 @@ export const DEFAULT_CONFIG: ThinkingLevelsConfig = {
   takeoverUi: false,
   contextRing: true,
   ...DEFAULT_APPEARANCE,
+  sliderThumbByModel: {},
   defaultPricing: 'estimate',
   models: {},
 }
@@ -315,6 +327,8 @@ interface LiveConfig {
   sliderModelRing: boolean
   sliderParticleShape: SliderParticleShapeId
   sliderParticleSymbol: string
+  sliderNeonContent: SliderNeonContentId
+  sliderThumbByModel: SliderThumbOverrideMap
   sliderContentFx: SliderContentFxId[]
   defaultPricing: PricingPolicy
   models: Record<string, ModelCapabilityOverride>
@@ -348,7 +362,12 @@ function resolveLiveConfig(config: ThinkingLevelsConfig): LiveConfig {
     sliderModelRing: readVolatile(config.sliderModelRing, DEFAULT_PALETTE.sliderModelRing),
     sliderParticleShape: readVolatile(config.sliderParticleShape, DEFAULT_PALETTE.sliderParticleShape),
     sliderParticleSymbol: readVolatile(config.sliderParticleSymbol, DEFAULT_PALETTE.sliderParticleSymbol),
-    sliderContentFx: readVolatile(config.sliderContentFx, [...DEFAULT_CONTENT_FX]),
+    sliderNeonContent: normalizeNeonContent(
+      readVolatile(config.sliderNeonContent, undefined),
+      config.sliderContentFx,
+    ),
+    sliderThumbByModel: normalizeThumbOverrides(readVolatile(config.sliderThumbByModel, {})),
+    sliderContentFx: config.sliderContentFx ?? [],
     defaultPricing: readVolatile(config.defaultPricing, 'estimate'),
     models: config.models,
   }

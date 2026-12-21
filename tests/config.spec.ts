@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Volatile } from '@deepseek-ai/cosmokit'
 import { Config, DEFAULT_CONFIG, LegacyConfig, installLegacySection, readVolatile } from '../src/index.ts'
-import { DEFAULT_APPEARANCE, DEFAULT_CONTENT_FX, DEFAULT_PALETTE, RUNNER_IDS, SLIDER_CONTENT_FX, SLIDER_EFFECTS, SLIDER_PARTICLE_SHAPES, SLIDER_THEMES, SLIDER_THUMBS, SLIDER_TICKS } from '../src/slider-appearance.ts'
+import { DEFAULT_APPEARANCE, DEFAULT_NEON_CONTENT, DEFAULT_PALETTE, RUNNER_IDS, SLIDER_EFFECTS, SLIDER_NEON_CONTENTS, SLIDER_PARTICLE_SHAPES, SLIDER_THEMES, SLIDER_THUMBS, SLIDER_TICKS } from '../src/slider-appearance.ts'
 
 /** Partial configs ride the wire untrusted; type level only sees full ones. */
 const asConfig = (patch: Record<string, unknown>) => patch as never
@@ -93,7 +93,7 @@ describe('plugin config schema', () => {
 
 describe('slider appearance config axes (RS-2)', () => {
   it('默认值三轴：radiation / none / auto（Config 与 DEFAULT_CONFIG / DEFAULT_APPEARANCE 同源）', () => {
-    expect(DEFAULT_APPEARANCE).toEqual({ sliderTheme: 'radiation', sliderEffect: 'none', sliderThumb: 'auto', ...DEFAULT_PALETTE, sliderContentFx: [...DEFAULT_CONTENT_FX] })
+    expect(DEFAULT_APPEARANCE).toEqual({ sliderTheme: 'radiation', sliderEffect: 'none', sliderThumb: 'auto', ...DEFAULT_PALETTE, sliderNeonContent: 'bubbles' })
     const parsed = Config(asConfig({}))
     expect(readVolatile(asField<string>(parsed.sliderTheme), '?')).toBe('radiation')
     expect(readVolatile(asField<string>(parsed.sliderEffect), '?')).toBe('none')
@@ -148,29 +148,61 @@ describe('slider appearance config axes (RS-2)', () => {
     expect(() => LegacyConfig(asConfig({ sliderThumb: 'robot' }))).toThrow()
   })
 })
-describe('slider neon content effects config field (4.17.24)', () => {
-  it('默认两层全开；Config 为 volatile ref、LegacyConfig 为普通数组，读回原值', () => {
-    expect([...SLIDER_CONTENT_FX]).toEqual(['bubbles', 'stars', 'dots'])
-    expect(DEFAULT_CONTENT_FX).toEqual(['bubbles', 'stars'])
+describe('slider neon content + per-model thumb config fields', () => {
+  it('sliderNeonContent: Config 为 volatile ref（无 schema 默认，运行时回落 bubbles），LegacyConfig 为普通值', () => {
+    expect([...SLIDER_NEON_CONTENTS]).toEqual(['bubbles', 'stars', 'dots', 'none'])
+    expect(DEFAULT_NEON_CONTENT).toBe('bubbles')
+    expect(DEFAULT_CONFIG.sliderNeonContent).toBe('bubbles')
     const parsed = Config(asConfig({}))
-    const field = parsed.sliderContentFx
+    const field = parsed.sliderNeonContent
     expect(typeof field).toBe('object')
     expect(typeof (field as { get?: unknown }).get).toBe('function')
-    expect(readVolatile(asField<string[]>(field), [] as string[])).toEqual(['bubbles', 'stars'])
-    expect(DEFAULT_CONFIG.sliderContentFx).toEqual(['bubbles', 'stars'])
-    const legacy = LegacyConfig(asConfig({}))
-    expect(Array.isArray(legacy.sliderContentFx)).toBe(true)
-    expect(legacy.sliderContentFx).toEqual(['bubbles', 'stars'])
+    // 缺失时 schema 不注入默认值（否则会盖住旧 sliderContentFx 的迁移）
+    expect(readVolatile(field, undefined)).toBeUndefined()
+    for (const value of SLIDER_NEON_CONTENTS) {
+      expect(readVolatile(asField<string>(Config(asConfig({ sliderNeonContent: value })).sliderNeonContent), '?')).toBe(value)
+      expect(LegacyConfig(asConfig({ sliderNeonContent: value })).sliderNeonContent).toBe(value)
+    }
+    for (const bad of ['plasma', ['bubbles'], 1, true]) {
+      expect(() => Config(asConfig({ sliderNeonContent: bad })), 'config ' + JSON.stringify(bad)).toThrow()
+      expect(() => LegacyConfig(asConfig({ sliderNeonContent: bad })), 'legacy ' + JSON.stringify(bad)).toThrow()
+    }
   })
 
-  it('可只选气泡、只选星星、只选流动白点或任意叠加/清空；非法元素被 schema 拒绝', () => {
+  it('旧 sliderContentFx 数组仍被两代 schema 接受（仅迁移兼容，非 volatile、无默认）', () => {
     for (const value of [['bubbles'], ['stars'], ['dots'], ['stars', 'dots'], ['bubbles', 'stars', 'dots'], []]) {
-      expect(readVolatile(asField<string[]>(Config(asConfig({ sliderContentFx: value })).sliderContentFx), [] as string[])).toEqual(value)
+      expect(Config(asConfig({ sliderContentFx: value })).sliderContentFx).toEqual(value)
       expect(LegacyConfig(asConfig({ sliderContentFx: value })).sliderContentFx).toEqual(value)
     }
     for (const bad of [['plasma'], ['bubbles', 'plasma'], 'bubbles', 1, true]) {
       expect(() => Config(asConfig({ sliderContentFx: bad })), 'config ' + JSON.stringify(bad)).toThrow()
       expect(() => LegacyConfig(asConfig({ sliderContentFx: bad })), 'legacy ' + JSON.stringify(bad)).toThrow()
+    }
+    // 旧字段缺省时 schema 注入旧默认（bubbles+stars → 迁移为 bubbles）
+    expect(Config(asConfig({})).sliderContentFx).toEqual(['bubbles', 'stars'])
+    expect(LegacyConfig(asConfig({})).sliderContentFx).toEqual(['bubbles', 'stars'])
+  })
+
+  it('sliderThumbByModel: 默认 {}、Config 为 volatile ref、LegacyConfig 为普通 map，合法项读回', () => {
+    expect(DEFAULT_CONFIG.sliderThumbByModel).toEqual({})
+    const parsed = Config(asConfig({}))
+    const field = parsed.sliderThumbByModel
+    expect(typeof field).toBe('object')
+    expect(typeof (field as { get?: unknown }).get).toBe('function')
+    expect(readVolatile(asField<Record<string, string>>(field), {})).toEqual({})
+    expect(LegacyConfig(asConfig({})).sliderThumbByModel).toEqual({})
+    const map = {
+      'deepseek-official/deepseek-v4': 'deepseek-winter',
+      'zhipu/glm-4.6': 'glm',
+      'moonshot/kimi-k2': 'kimi',
+      'local/unknown': 'block',
+      'local/auto': 'auto',
+    }
+    expect(readVolatile(asField<Record<string, string>>(Config(asConfig({ sliderThumbByModel: map })).sliderThumbByModel), {})).toEqual(map)
+    expect(LegacyConfig(asConfig({ sliderThumbByModel: map })).sliderThumbByModel).toEqual(map)
+    for (const bad of [{ 'p/m': 'robot' }, { 'p/m': 'auto', 'p/n': 'nope' }, ['glm'], 'glm', 1]) {
+      expect(() => Config(asConfig({ sliderThumbByModel: bad })), 'config ' + JSON.stringify(bad)).toThrow()
+      expect(() => LegacyConfig(asConfig({ sliderThumbByModel: bad })), 'legacy ' + JSON.stringify(bad)).toThrow()
     }
   })
 })

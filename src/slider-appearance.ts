@@ -31,8 +31,12 @@ export const SLIDER_THUMBS = ['auto', 'block', ...RUNNER_IDS] as const
 export const SLIDER_TICKS = ['lit', 'same', 'hidden'] as const
 /** Particle silhouettes for effects and theme particles. */
 export const SLIDER_PARTICLE_SHAPES = ['circle', 'diamond', 'star4', 'custom'] as const
-/** Selectable inner content effects for the neon capsule (stackable, opt-out). */
+/** Legacy (≤4.17.25) stackable inner content list; still read for migration. */
 export const SLIDER_CONTENT_FX = ['bubbles', 'stars', 'dots'] as const
+/** Selectable inner content for the neon capsule (single choice; `none` = clean capsule). */
+export const SLIDER_NEON_CONTENTS = ['bubbles', 'stars', 'dots', 'none'] as const
+/** The two whale-girl thumb states offered as a quick swap on DeepSeek model lines. */
+export const DEEPSEEK_THUMB_STATES = ['deepseek', 'deepseek-winter'] as const
 
 export type SliderThemeId = (typeof SLIDER_THEMES)[number]
 export type SliderEffectId = (typeof SLIDER_EFFECTS)[number]
@@ -41,6 +45,9 @@ export type SliderThumbId = (typeof SLIDER_THUMBS)[number]
 export type SliderTicksId = (typeof SLIDER_TICKS)[number]
 export type SliderParticleShapeId = (typeof SLIDER_PARTICLE_SHAPES)[number]
 export type SliderContentFxId = (typeof SLIDER_CONTENT_FX)[number]
+export type SliderNeonContentId = (typeof SLIDER_NEON_CONTENTS)[number]
+/** Per-model thumb overrides keyed by `provider/model` (see `thumbOverrideKey`). */
+export type SliderThumbOverrideMap = Record<string, SliderThumbId>
 
 /** The three-axis appearance setting plus the palette/ticks facet. */
 export interface SliderAppearance {
@@ -54,8 +61,8 @@ export interface SliderAppearance {
   sliderModelRing: boolean
   sliderParticleShape: SliderParticleShapeId
   sliderParticleSymbol: string
-  /** Stackable content effects inside the neon capsule (default both). */
-  sliderContentFx: SliderContentFxId[]
+  /** Single inner content of the neon capsule (default bubbles). */
+  sliderNeonContent: SliderNeonContentId
 }
 
 /** The seven palette-facet fields (all opt-in defaults). */
@@ -77,6 +84,8 @@ export const DEFAULT_PALETTE: SliderPaletteFields = {
 
 /** Default neon inner content: both bubbles and stars, as shipped in 4.17.23. */
 export const DEFAULT_CONTENT_FX: readonly SliderContentFxId[] = ['bubbles', 'stars']
+/** Default neon inner content after the single-choice change: bubbles only. */
+export const DEFAULT_NEON_CONTENT: SliderNeonContentId = 'bubbles'
 
 /** Defaults: current DeepSeek look (radiation track, no extra FX, auto thumb). */
 export const DEFAULT_APPEARANCE: SliderAppearance = {
@@ -84,7 +93,7 @@ export const DEFAULT_APPEARANCE: SliderAppearance = {
   sliderEffect: 'none',
   sliderThumb: 'auto',
   ...DEFAULT_PALETTE,
-  sliderContentFx: [...DEFAULT_CONTENT_FX],
+  sliderNeonContent: DEFAULT_NEON_CONTENT,
 }
 
 /** One resolved three-stop palette (lowercase `#rrggbb`). */
@@ -123,9 +132,47 @@ export function isSliderParticleShapeId(value: unknown): value is SliderParticle
 }
 
 /**
+ * Normalize the single-choice neon content. A valid scalar wins; otherwise the
+ * legacy stackable list is read by priority (bubbles > stars > dots) — an empty
+ * list (or one with no recognised id) means `none`, and anything else falls
+ * back to the default bubbles.
+ */
+export function normalizeNeonContent(value: unknown, legacy?: unknown): SliderNeonContentId {
+  if (includes(SLIDER_NEON_CONTENTS, value)) return value
+  if (Array.isArray(legacy)) {
+    for (const id of SLIDER_CONTENT_FX) {
+      if (legacy.includes(id)) return id
+    }
+    return 'none'
+  }
+  return DEFAULT_NEON_CONTENT
+}
+
+/** The override-map key for one concrete model line: `provider/model`. */
+export function thumbOverrideKey(provider: string, modelId: string): string {
+  return `${provider}/${modelId}`
+}
+
+/**
+ * Keep only well-formed per-model thumb overrides: a plain object whose keys
+ * are non-empty strings and whose values are registered thumb ids. Anything
+ * else (missing, array, null, invalid entries) is dropped.
+ */
+export function normalizeThumbOverrides(value: unknown): SliderThumbOverrideMap {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return {}
+  const out: SliderThumbOverrideMap = {}
+  for (const [key, entry] of Object.entries(value as Record<string, unknown>)) {
+    if (key.length > 0 && isSliderThumbId(entry)) out[key] = entry
+  }
+  return out
+}
+
+/**
  * Normalize the stackable neon content selection. Missing/non-array values
  * fall back to the default (both layers); an array keeps only registered ids,
  * deduplicated in canonical order, so an explicit `[]` turns both layers off.
+ * @deprecated legacy multi-select reader, kept for old snapshots; the live
+ * appearance uses `normalizeNeonContent`.
  */
 export function normalizeContentFx(value: unknown): SliderContentFxId[] {
   if (!Array.isArray(value)) return [...DEFAULT_CONTENT_FX]
@@ -171,7 +218,7 @@ export function normalizeAppearance(value: unknown): SliderAppearance {
       ? record.sliderParticleShape
       : DEFAULT_APPEARANCE.sliderParticleShape,
     sliderParticleSymbol: normalizeParticleSymbol(record.sliderParticleSymbol),
-    sliderContentFx: normalizeContentFx(record.sliderContentFx),
+    sliderNeonContent: normalizeNeonContent(record.sliderNeonContent, record.sliderContentFx),
   }
 }
 

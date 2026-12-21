@@ -75,7 +75,9 @@
 
 交互对齐 dsh-reasoning-effort 已批准的视觉基线：滑钮拖动时连续跟手、**松手吸附**提交（每次手势只写一次路由）；普通滑钮全主题纯白；两端刻度处滑钮完整可见；键盘 ←/→/Home/End 逐档移动。原「提供方默认」重置保留为滑块行的 ↺ 按钮。
 
-DeepSeek 行（官方路由，或 id/名称含 deepseek 的网关模型）滑钮为**鲸鱼娘奔跑立绘**：8 帧侧面奔跑 strip，乒乓循环（静止 720ms/单向，拖动中 420ms/单向），`prefers-reduced-motion` 下冻结；其他模型为普通白色圆钮。
+默认 `sliderThumb: auto` 时按模型家族自动匹配：DeepSeek 行（官方路由，或 id/名称含 deepseek 的网关模型）滑钮为**鲸鱼娘奔跑立绘**（8 帧侧面奔跑 strip，乒乓循环：静止 720ms/单向，拖动中 420ms/单向，`prefers-reduced-motion` 下冻结），GLM 行显示 GLM 的 16 帧精灵条，Kimi 行显示 Kimi 的精灵条，OpenAI / Claude / Gemini / Grok / Qwen / MiniMax 同理；无法识别的模型回落方块滑块。
+
+**每个模型的滑块类型独立（4.17.26）**：展开某一行模型面板的思考强度编辑行后，滑块下方多出一行「滑块」选择器，可给该 `provider/model` 单独指定 `auto`（默认，自动匹配）、`block` 或 10 个 runner 之一，写入独立的 `sliderThumbByModel` 映射；改一个模型不影响其它模型，未单独设置的模型继续走 `sliderThumb`（默认 `auto`）。DeepSeek 家族的行在该选择器旁额外提供**原版 ⇄ 冬装**两态分段按钮（`deepseek` ⇄ `deepseek-winter`，即 8 帧鲸鱼娘与 16 帧冬日鲸鱼娘），点一下即写入该行的覆盖值；GLM / Kimi 等其它家族的行没有这两个按钮。把某行改回「默认（自动匹配）」会删除该行的覆盖项。
 
 ## 滑条外观（4.17.2–4.17.18）
 
@@ -85,8 +87,9 @@ DeepSeek 行（官方路由，或 id/名称含 deepseek 的网关模型）滑钮
 config:
   sliderTheme: radiation   # radiation | mosaic | neon | harness
   sliderEffect: none       # none | stardust | nova | aurora
-  sliderContentFx: [bubbles, stars]  # 霓虹胶囊内层内容：bubbles | stars | dots（可任意子集叠加；默认 bubbles+stars）
-  sliderThumb: auto        # auto | block | deepseek | deepseek-winter | openai | claude | gemini | grok | kimi | glm | qwen | minimax
+  sliderNeonContent: bubbles  # 霓虹胶囊内层内容（单选）：bubbles | stars | dots | none（默认 bubbles）
+  sliderThumb: auto        # 全局默认滑块：auto | block | deepseek | deepseek-winter | openai | claude | gemini | grok | kimi | glm | qwen | minimax
+  sliderThumbByModel: {}   # 逐模型覆盖：{ "provider/model": <滑块 id> }；缺省/auto 走自动匹配
   sliderColorStart: ''     # ''=跟随主题；否则 #rrggbb
   sliderColorMid: ''       # ''=跟随主题；否则 #rrggbb
   sliderColorMax: ''       # ''=跟随主题；否则 #rrggbb
@@ -96,21 +99,21 @@ config:
   sliderParticleSymbol: '✦'    # 形状为 custom 时绘制的单个非空白字形
 ```
 
-默认 `radiation` + `none` + `auto`、三段颜色为空字符串、`lit`、`false`、`circle`、`'✦'`、霓虹内容 `['bubbles', 'stars']`；未知枚举、非法 hex 或非布尔彩环开关会被 schema 拒绝，旧快照缺失/未知字段逐字段回落默认。
+默认 `radiation` + `none` + `auto`、三段颜色为空字符串、`lit`、`false`、`circle`、`'✦'`、霓虹内容 `bubbles`、逐模型覆盖 `{}`；未知枚举、非法 hex 或非布尔彩环开关会被 schema 拒绝，旧快照缺失/未知字段逐字段回落默认。
 
-- **轨道主题**（`sliderTheme`）：`radiation` 辐射（原样迁移，像素级不变）、`mosaic` 粒子墙（点亮格 + 激光点阵）、`neon` 霓虹胶囊（平涂胶囊 + 满档软擦除 + 可独立选择、可叠加的三层动态内元素：上升光泽气泡、漂移闪烁四角星、流动白点）、`harness` 深海光链（节点光链 + 满档甩浪）。主题只换轨道绘制，不改 stops 数量/顺序/提交语义。
-- **常驻动效**：默认 `radiation` + `none` 的输入区滑条静止时只画单帧，拖动时才动；主题可以自带常驻动效——显式选择 `neon` 后胶囊内被选中的内层会持续上浮/漂移（气泡、星星、流动白点），全部不选时退回静止单帧；设置页的预览舞台始终播放动效用于展示。
-- **霓虹内容特效**（`sliderContentFx`）：霓虹胶囊内部可叠加多选的内容层——`bubbles` 上升的半透明光泽气泡（球体 + 亮边 + 左上高光）、`stars` 漂移闪烁的四角星（形状仍可被 `sliderParticleShape` 换成菱形/四角星/自定义字形），以及 `dots` 流动白点（仿 `dsh-codex-effort-slider` 的星空横穿：最多 22 颗 3px 白点带柔和光晕，从右向左穿过胶囊的已填充区；只在轨道上段渐显——1/3 及以下无白点，Low 稀疏几颗，High 约一半，Max 22 颗全开；档位越高越亮越大，速度从约 0.55× 到 High 的 1×、Max 的 2×；reduced-motion 冻结在 t=0）。默认 `bubbles` + `stars` 全开（与 4.17.23 观感一致），`dots` 为可选叠加；可任意单选/叠加，或清空得到干净胶囊并停止内层环境 rAF。仅 `sliderTheme: neon` 生效，外观抽屉只在该主题下显示三枚多选 checkbox。滑条根节点 `data-content-fx` 记录当前层（`bubbles stars`/`bubbles stars dots`/`dots`/`none`）；独立的 `sliderEffect`（星尘/星爆/极光）仍作为外层特效叠加。
+- **轨道主题**（`sliderTheme`）：`radiation` 辐射（原样迁移，像素级不变）、`mosaic` 粒子墙（点亮格 + 激光点阵）、`neon` 霓虹胶囊（平涂胶囊 + 满档软擦除 + 任一时刻只画一种动态内元素：上升光泽气泡、漂移闪烁四角星或流动白点）、`harness` 深海光链（节点光链 + 满档甩浪）。主题只换轨道绘制，不改 stops 数量/顺序/提交语义。
+- **常驻动效**：默认 `radiation` + `none` 的输入区滑条静止时只画单帧，拖动时才动；主题可以自带常驻动效——显式选择 `neon` 后胶囊内被选中的那一种内元素会持续上浮/漂移（气泡、星星或流动白点），选 `none` 时退回静止单帧；设置页的预览舞台始终播放动效用于展示。
+- **霓虹内容**（`sliderNeonContent`，单选）：霓虹胶囊内部四选一——`bubbles`（默认）上升的半透明光泽气泡（球体 + 亮边 + 左上高光）、`stars` 漂移闪烁的四角星（形状仍可被 `sliderParticleShape` 换成菱形/四角星/自定义字形）、`dots` 流动白点（仿 `dsh-codex-effort-slider` 的星空横穿：最多 22 颗 3px 白点带柔和光晕，从右向左穿过胶囊的已填充区；只在轨道上段渐显——1/3 及以下无白点，Low 稀疏几颗，High 约一半，Max 22 颗全开；档位越高越亮越大，速度从约 0.55× 到 High 的 1×、Max 的 2×；reduced-motion 冻结在 t=0），或 `none`（干净胶囊，不启动内层环境 rAF）。任何时刻只绘制选中那一种，不再叠加。仅 `sliderTheme: neon` 生效，外观抽屉只在该主题下显示四枚单选 radio。滑条根节点 `data-content-fx` 为单值（`bubbles` / `stars` / `dots` / `none`）。旧配置 `sliderContentFx: [...]` 仍可读：新字段缺省时按 `bubbles > stars > dots` 取第一个选中项（旧默认 `['bubbles','stars']` → `bubbles`），空数组或没有识别项 → `none`，两者都缺失 → `bubbles`；新字段存在时优先。独立的 `sliderEffect`（星尘/星爆/极光）仍作为外层特效叠加。
 - **特效**（`sliderEffect`）：`none` 无特效（不渲染特效层、不启动额外 rAF）、`stardust` 常驻星尘、`nova` 星爆（只在「非顶档 → 顶档」触发一次，已在顶档打开不触发）、`aurora` 极光（常驻星尘上叠一次满档星爆）。主题与特效共用一条 rAF；`prefers-reduced-motion: reduce` 下只画静态帧。
-- **滑块**（`sliderThumb`）：`auto` 自动匹配模型家族（9 个家族 runner：deepseek / openai / claude / gemini / grok / kimi / glm / qwen / minimax，provider 别名同样生效，如 `anthropic`→claude、`z.ai`→glm、`dashscope`→qwen、`minimax-cn`→minimax；未知模型回落方块滑块）、`block` 方块滑块（纯几何方块，对所有模型行生效，也是未知家族的回落）、或显式钉住 10 个 runner 之一（`deepseek-winter` 仅显式可选）。DeepSeek 默认 runner 仍是 8 帧鲸鱼娘；其余 runner 为 16 帧精灵条，每张内联 data URL ≤ 45 KB。原先非 DeepSeek 模型在 `auto` 下显示白色圆钮，现在得到家族 runner；`block` 是回落，也可对任意模型行显式钉住。
+- **滑块**（`sliderThumb` 全局默认 + `sliderThumbByModel` 逐模型覆盖）：`sliderThumb` 的 `auto` 自动匹配模型家族（9 个家族 runner：deepseek / openai / claude / gemini / grok / kimi / glm / qwen / minimax，provider 别名同样生效，如 `anthropic`→claude、`z.ai`→glm、`dashscope`→qwen、`minimax-cn`→minimax；未知模型回落方块滑块）、`block` 方块滑块（纯几何方块，也是未知家族的回落）、或显式钉住 10 个 runner 之一。`sliderThumbByModel` 以 `provider/model` 为键（与能力覆盖同一约定）给单个模型行指定 `auto` / `block` / 任一 runner；有效值按「该模型覆盖 → 全局 `sliderThumb` → 家族匹配」解析，所以全局钉死后某行覆盖为 `auto` 仍会回自动匹配。逐模型选择在模型面板该行的思考强度编辑行里用「滑块」下拉完成（`auto` 表示删除该行覆盖）；DeepSeek 家族行另有原版 `deepseek`（8 帧鲸鱼娘）⇄ 冬装 `deepseek-winter`（16 帧冬装）两态按钮。其余 runner 为 16 帧精灵条，每张内联 data URL ≤ 45 KB。外观抽屉里的 12 个滑块选项（自动匹配 / 方块滑块 / 10 个 runner）是**默认滑块**，只影响未单独设置或覆盖为 `auto` 的模型行。
 - **三档调色**（`sliderColorStart` / `sliderColorMid` / `sliderColorMax`）：每段可为空（默认，跟随当前主题内置代表色）或小写 `#rrggbb`。任一段自定义后，未设的段借用当前主题的代表色，合成连续三段色带（起始 → 中段 → 最高档，RGB 分段线性插值）；解析出的当前色随拇指所在档位变化（`paletteColorAt(palette, fraction)`），拖动时四个轨道主题（radiation 填充/高光/粒子、mosaic 点亮格、neon 胶囊/气泡/星星、harness 节点光链/波峰）以及 stardust / nova / aurora 特效都会跟着变色；三段全空时保留各主题原有硬编码绘制，默认观感不变。
 - **Off 档文字保留宿主原色**：当前档位为 Off 时，该档位文字沿用宿主 `--dsw-alias-label-tertiary` / `--dsw-alias-label-primary`，不套调色；其余档位文字、轨道、滑块与粒子使用解析出的 `--dsh-tl-color-current`。
 - **刻度三态**（`sliderTicks`）：`lit`（默认）已过刻度高亮白 + 柔光；`same` 已过刻度与未过刻度同色；`hidden` 不渲染刻度节点。
 - **模型按钮彩环**（`sliderModelRing`，默认 `false`）：开启后模型触发按钮带一圈彩环（颜色取当前档位在三段色带里的插值；未自定义时取当前主题代表色），根节点 `data-model-ring="on"`；关闭时按钮保持原样。
 - **粒子形状**（`sliderParticleShape`）：`circle`（默认）/ `diamond` / `star4` / `custom`（用 `sliderParticleSymbol` 的首个字形，默认 `✦`）。形状同时作用于特效层（stardust / nova / aurora）与主题粒子（mosaic 点亮格、neon 星星层（气泡与流动白点保持圆形）、radiation 与 harness 光点）。
-- **恢复配色默认**：只把 7 个调色字段写回默认（三色清空、`lit`、`false`、`circle`、`'✦'`）；「恢复默认」则把完整 11 字段外观（含 `sliderContentFx: ['bubbles', 'stars']`）写回默认。批量写经过串行化，避免并发丢失字段。
-- **预览舞台**：「滑条外观」组顶部是实时预览，固定示例档位 `Off / Low / High / Max`（初始 `High`）；在舞台上拖动只改本地预览值，**不写宿主配置**；「重播」重新挂载滑块以重播入场特效；「恢复默认」把 10 个外观字段写回默认。
-- **设置卡**：4 张主题卡 + 4 个特效 chip（无特效 / 星尘 / 星爆 / 极光）+ 仅霓虹主题可见的三枚内容多选（气泡 / 星星 / 流动白点，可叠加）+ 12 个滑块选项（自动匹配 / 方块滑块 / 10 个显式 runner），其后是「配色与刻度」组：三段颜色行（取色器 + `#rrggbb` 文本框 + 「跟随主题」清除）、刻度三态、彩环开关、四种粒子形状 + 单字符输入、恢复配色默认；只读 scope 下全部禁用。`src/client/appearance-card.tsx` 经 `writeTl` / 串行化 `writeTlMany` 走乐观叠加 + 宿主持久化，快照更新后滑条与预览即时回显（无需刷新）。新增文案键 10 语齐备。
+- **恢复配色默认**：只把 7 个调色字段写回默认（三色清空、`lit`、`false`、`circle`、`'✦'`）；「恢复默认」则把完整 11 字段外观（含 `sliderNeonContent: 'bubbles'`）写回默认，不触碰逐模型覆盖。批量写经过串行化，避免并发丢失字段。
+- **预览舞台**：「滑条外观」组顶部是实时预览，固定示例档位 `Off / Low / High / Max`（初始 `High`）；在舞台上拖动只改本地预览值，**不写宿主配置**；「重播」重新挂载滑块以重播入场特效；「恢复默认」把 11 个外观字段写回默认。
+- **设置卡**：4 张主题卡 + 4 个特效 chip（无特效 / 星尘 / 星爆 / 极光）+ 仅霓虹主题可见的四枚内容单选（气泡 / 星星 / 流动白点 / 无）+ 默认滑块区（标题「默认滑块」并提示逐模型选择在模型面板的思考强度编辑行；12 个选项：自动匹配 / 方块滑块 / 10 个显式 runner），其后是「配色与刻度」组：三段颜色行（取色器 + `#rrggbb` 文本框 + 「跟随主题」清除）、刻度三态、彩环开关、四种粒子形状 + 单字符输入、恢复配色默认；只读 scope 下全部禁用。`src/client/appearance-card.tsx` 经 `writeTl` / 串行化 `writeTlMany` 走乐观叠加 + 宿主持久化，快照更新后滑条与预览即时回显（无需刷新）。新增文案键 10 语齐备。
 - **开发资产**：`python tools/effort-runners.py` 生成 `src/client/effort-slider/runners/*.ts`（每帧 PNG → 内联 data URL），生成脚本与产物同仓。
 
 ![滑条外观设置卡：实时预览舞台 + 轨道主题 / 特效 / 滑块选择](assets/slider-appearance.png)
