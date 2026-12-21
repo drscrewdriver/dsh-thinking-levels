@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 4.17.26 (2026-12-21)
 
 **每个模型的滑块类型独立 + 霓虹胶囊内容物单选**
 
@@ -11,7 +11,8 @@
 - feat(appearance-card): 霓虹内容区改为 4 枚 `role=radio`（气泡/星星/流动白点/无），点击写 `sliderNeonContent`；「恢复默认」写回 `bubbles`；全局滑块区更名「默认滑块」并加提示（未单独设置的模型用此默认值，逐模型在模型面板设置）；10 语同步新增 `appearance.contentFx.none`、`appearance.thumbs.hint`、`model.thumb.label`、`model.thumb.auto` 并改写 `appearance.contentFx.hint`/`appearance.thumbs`。
 - docs: `README.md` / `README.zh.md` 更新逐模型滑块、DeepSeek 两态、霓虹单选与旧配置迁移说明。
 - 测试：`tests/slider-appearance.spec.ts`（单选归一化/迁移/覆盖 map）、`tests/config.spec.ts`（两代 schema/默认/volatile/非法值）、`tests/effort-slider-appearance.spec.tsx`（逐模型覆盖解析、只画一种内容、旧数组迁移、`data-content-fx` 单值）、`tests/appearance-card.spec.tsx`（4 单选/写值/只读/重置/旧快照）、`tests/model-thumb-picker.spec.tsx`（选项顺序/回调/两态/禁用）、`tests/model-panel.spec.tsx`（逐模型选择写整张 map、两态、全局钉死+auto、只读、失败回滚）。
-- 未发布：version 仍为 4.17.25，不 bump、不发 npm、不装本机 profile。
+- 验证：typecheck 0、lint 0、vitest 44 文件 720 例全过、bdd:check 63/63、test:shadow 63、build 0（`lib/client.js` 1,104,190 B）、check:version ok 4.17.26。
+- 按 `next` 通道发布：`next`=4.17.26，`latest` 保持 4.17.1，`dsh-*` 线标签不随之移动，GitHub Release 不设 Latest 徽标。
 
 ## 4.17.25 (2026-12-20)
 
