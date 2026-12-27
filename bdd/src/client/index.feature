@@ -1,7 +1,7 @@
 # @bdd-source: src/client/index.ts
 # @bdd-anchor: inject
 # @bdd-anchor: apply
-# @bdd-hash: 127d4d07db4e
+# @bdd-hash: 7440fba01e05
 
 Feature: client/index
   作为本仓维护者

@@ -48,10 +48,16 @@ export function modelPoliciesOf(snapshot: { user?: unknown; value?: unknown } | 
   return policies.filter((p): p is ExistingPolicy => typeof p === 'object' && p !== null && !Array.isArray(p))
 }
 
-/** The host defaults, read defensively (0.8 / 0.16 per findings §五). */
+/**
+ * The host defaults, read defensively. DSH 0.4.0-rc.1 moved
+ * `compaction-basic` to thresholdRatio 0.9 (retainRatio stays 0.16); older
+ * hosts defaulted to 0.8. The snapshot's live values win whenever present, so
+ * this fallback only applies when the host omits them — it follows the 0.4.0
+ * host default.
+ */
 export function globalRatios(snapshot: { user?: unknown; value?: unknown } | undefined): { thresholdRatio: number; retainRatio: number } {
   const user = (snapshot?.user ?? snapshot?.value) as Record<string, unknown> | undefined
-  const thr = typeof user?.thresholdRatio === 'number' ? user.thresholdRatio : 0.8
+  const thr = typeof user?.thresholdRatio === 'number' ? user.thresholdRatio : 0.9
   const ret = typeof user?.retainRatio === 'number' ? user.retainRatio : 0.16
   return { thresholdRatio: thr, retainRatio: ret }
 }

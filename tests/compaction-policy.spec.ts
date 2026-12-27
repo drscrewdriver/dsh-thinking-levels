@@ -4,7 +4,7 @@
  * unavailable probe result when the host has no `modelPolicies` surface.
  */
 import { describe, expect, it } from 'vitest'
-import { modelPoliciesOf, planCompactionPolicies } from '../src/client/compaction-policy.ts'
+import { globalRatios, modelPoliciesOf, planCompactionPolicies } from '../src/client/compaction-policy.ts'
 
 const models = [
   { provider: 'openrouter', model: 'grok-4.6' },
@@ -67,5 +67,16 @@ describe('modelPoliciesOf', () => {
     expect(modelPoliciesOf({ user: { modelPolicies: [{ provider: 'a', model: 'b' }] } })).toHaveLength(1)
     expect(modelPoliciesOf({ user: {} })).toBeUndefined()
     expect(modelPoliciesOf(undefined)).toBeUndefined()
+  })
+})
+
+describe('globalRatios', () => {
+  it('falls back to the DSH 0.4.0 host defaults 0.9 / 0.16 when the snapshot omits them', () => {
+    expect(globalRatios(undefined)).toEqual({ thresholdRatio: 0.9, retainRatio: 0.16 })
+    expect(globalRatios({ user: {} })).toEqual({ thresholdRatio: 0.9, retainRatio: 0.16 })
+  })
+
+  it('prefers live snapshot values over the fallback', () => {
+    expect(globalRatios({ value: { thresholdRatio: 0.72, retainRatio: 0.2 } })).toEqual({ thresholdRatio: 0.72, retainRatio: 0.2 })
   })
 })

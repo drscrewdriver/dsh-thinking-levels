@@ -48,8 +48,10 @@ function collectRegistrations(
     /** The host's `remote.agentTeams` face; absent = a host without the row. */
     teamRemote?: { setEnabled: (sessionId: string, enabled: boolean) => Promise<unknown> }
   } = {},
-): { declared: string[]; registrations: CapturedRegistration[]; forms: string[]; ledger: Array<Record<string, unknown>>; flipTakeoverUi: (on: boolean) => void; disposals: string[] } {
+): { declared: string[]; registrations: CapturedRegistration[]; forms: string[]; ledger: Array<Record<string, unknown>>; flipTakeoverUi: (on: boolean) => void; disposals: string[]; injected: string[][] } {
   const declared: string[] = []
+  /** Every ctx.inject dependency list requested while apply() ran. */
+  const injected: string[][] = []
   const registrations: CapturedRegistration[] = []
   const forms: string[] = []
   const ledger: Array<Record<string, unknown>> = []
@@ -113,6 +115,7 @@ function collectRegistrations(
     // takeoverUi gate reads (4.4.0). Mirroring that order here is the point:
     // the gate must see a bound scope factory, not apply-time undefined.
     inject: (deps: readonly string[], cb: (scope: Record<string, unknown>) => void) => {
+      injected.push([...deps])
       const build = (): void => {
         const scope: Record<string, unknown> = {}
         for (const dep of deps) {
@@ -123,7 +126,7 @@ function collectRegistrations(
           // The agent-team face rides the remote CONTAINER ('remote'), never
           // the seat's dependency set — the row's own deferred inject reads it.
           else if (dep === 'remote') scope[dep] = opts.teamRemote === undefined ? {} : { agentTeams: opts.teamRemote }
-          else if (dep === 'remote.session') scope[dep] = {}
+          else if (dep === 'remote:session') scope[dep] = {}
         }
         cb(scope)
       }
@@ -162,6 +165,7 @@ function collectRegistrations(
   vi.useRealTimers()
   return {
     declared,
+    injected,
     registrations,
     forms,
     ledger,
@@ -428,10 +432,10 @@ describe('lastEffectiveEffort injection (issue #11)', () => {
 /**
  * The agent-team wiring: the footer row's write face.
  *
- * The seat MUST NOT add `remote.agentTeams` to its own dependency set — a host
+ * The seat MUST NOT add `remote:agentTeams` to its own dependency set — a host
  * without the service would then never fire that inject and the whole model
  * takeover would silently disappear (the 4.4.1 failure mode). The face is
- * captured on its own `['remote','remote.agentTeams']` inject and handed to the
+ * captured on its own `['remote','remote:agentTeams']` inject and handed to the
  * panel as a stable closure, so the row starts working whenever it lands.
  */
 describe('agent-team write face (footer row wiring)', () => {
@@ -443,8 +447,20 @@ describe('agent-team write face (footer row wiring)', () => {
     const c = collectRegistrations(true, 'configForms', {}, { takeoverUi: true, ...opts })
     const { options } = c.registrations.find(r => r.slot === 'conversation.input.model')!
     const face = (options['inject'] as (sessionId: string) => Record<string, unknown>)('session-1')
-    return { injected: [], face }
+    return { injected: c.injected, face }
   }
+
+  it('asks the rc.1 canonical service keys remote:session / remote:agentTeams, never the dotted spellings', () => {
+    const { injected } = seatInjects({})
+    const all = injected.flat()
+    expect(all).toContain('remote:session')
+    expect(injected.some(deps => deps.includes('remote:agentTeams'))).toBe(true)
+    expect(all.some(dep => dep === 'remote.session' || dep === 'remote.agentTeams')).toBe(false)
+    // The agent-team face must stay on its own deferred inject, not the seat's.
+    const seat = injected.find(deps => deps.includes('modelDirectories'))
+    expect(seat).toContain('remote:session')
+    expect(seat).not.toContain('remote:agentTeams')
+  })
 
   it('hands the panel a team face that forwards to remote.agentTeams', async () => {
     const calls: Array<[string, boolean]> = []

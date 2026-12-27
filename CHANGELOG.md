@@ -1,5 +1,14 @@
 # Changelog
 
+## 4.17.27-rc.1 (2026-12-27)
+
+**DSH 0.4.0 适配（rc 预发布，不动 `latest`/next）**
+
+- `src/client/index.ts`：延迟注入依赖键 `remote.session` → `remote:session`、`remote.agentTeams` → `remote:agentTeams`（含注释）；`scope['remote']` 容器读取方式不变。
+- `src/client/compaction-policy.ts`：`globalRatios` 缺省回退 0.8 → 0.9，对齐 rc.1 `compaction-basic` 宿主默认（活值优先）；`tests/compaction-policy.spec.ts` 增 `globalRatios` 两例，`tests/settings-seat.spec.ts` 增 canonical 键断言并更新桩。
+- `engines.dsh` 与 `@deepseek-ai/dsh-*` peer 同步到 `<0.5.0-0` 并追加 0.4.0 枚举；BDD 影子镜像重生成。
+- 验证：`npm test` 723/723（44 files）；rc 通道发布。
+
 ## 4.17.26 (2026-12-21)
 
 **每个模型的滑块类型独立 + 霓虹胶囊内容物单选**

@@ -213,7 +213,7 @@ export function apply(ctx: ClientContext): void {
   // leaving the shipped selector untouched.
   //
   // The inject must ALSO declare the resolver's own dependency set
-  // (`sessions`, `remote`, `remote.session` — ui-model-selection's
+  // (`sessions`, `remote`, `remote:session` — ui-model-selection's
   // `ModelDirectoryResolver.static inject`): a cordis Service resolves
   // `this.ctx` through the ACCESSING context (the traceable proxy rebinds
   // `ctx` to the reader), and `directoryFor()` reads `this.ctx.sessions` —
@@ -363,7 +363,7 @@ export function apply(ctx: ClientContext): void {
         sessions: SessionsFace | undefined
       }) => void,
     ) => void
-  }).inject(['modelDirectories', 'sessions', 'remote', 'remote.session'], (scope) => {
+  }).inject(['modelDirectories', 'sessions', 'remote', 'remote:session'], (scope) => {
     const directories = scope.modelDirectories
     if (directories === undefined) return
     seatDirectories = directories
@@ -391,8 +391,8 @@ export function apply(ctx: ClientContext): void {
   /**
    * The agent-team write face, captured on its OWN deferred inject.
    *
-   * It must NOT ride the seat's `['modelDirectories','sessions','remote','remote.session']`
-   * dependency set: a missing `remote.agentTeams` would then keep the whole
+   * It must NOT ride the seat's `['modelDirectories','sessions','remote','remote:session']`
+   * dependency set: a missing `remote:agentTeams` would then keep the whole
    * seat unregistered (the 4.4.1 failure mode), and the model takeover would
    * silently disappear on hosts without the agent-team row. A separate inject
    * fires when the service starts and leaves the seat untouched when it never
@@ -402,7 +402,7 @@ export function apply(ctx: ClientContext): void {
    * an empty object on hosts whose remote services start later.
    */
   let teamRemote: TeamRemoteFace | undefined
-  scopeInject(['remote', 'remote.agentTeams'], (scope) => {
+  scopeInject(['remote', 'remote:agentTeams'], (scope) => {
     const remote = scope['remote'] as { agentTeams?: TeamRemoteFace } | undefined
     if (remote?.agentTeams?.setEnabled !== undefined) teamRemote = remote.agentTeams
   })
