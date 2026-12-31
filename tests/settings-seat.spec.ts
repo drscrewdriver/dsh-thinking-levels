@@ -126,7 +126,7 @@ function collectRegistrations(
           // The agent-team face rides the remote CONTAINER ('remote'), never
           // the seat's dependency set — the row's own deferred inject reads it.
           else if (dep === 'remote') scope[dep] = opts.teamRemote === undefined ? {} : { agentTeams: opts.teamRemote }
-          else if (dep === 'remote:session') scope[dep] = {}
+          else if (dep === 'remote.session') scope[dep] = {}
         }
         cb(scope)
       }
@@ -432,10 +432,10 @@ describe('lastEffectiveEffort injection (issue #11)', () => {
 /**
  * The agent-team wiring: the footer row's write face.
  *
- * The seat MUST NOT add `remote:agentTeams` to its own dependency set — a host
+ * The seat MUST NOT add `remote.agentTeams` to its own dependency set — a host
  * without the service would then never fire that inject and the whole model
  * takeover would silently disappear (the 4.4.1 failure mode). The face is
- * captured on its own `['remote','remote:agentTeams']` inject and handed to the
+ * captured on its own `['remote','remote.agentTeams']` inject and handed to the
  * panel as a stable closure, so the row starts working whenever it lands.
  */
 describe('agent-team write face (footer row wiring)', () => {
@@ -450,16 +450,16 @@ describe('agent-team write face (footer row wiring)', () => {
     return { injected: c.injected, face }
   }
 
-  it('asks the rc.1 canonical service keys remote:session / remote:agentTeams, never the dotted spellings', () => {
+  it('asks the dotted service keys remote.session / remote.agentTeams for 0.3.x + 0.4.x compatibility', () => {
     const { injected } = seatInjects({})
     const all = injected.flat()
-    expect(all).toContain('remote:session')
-    expect(injected.some(deps => deps.includes('remote:agentTeams'))).toBe(true)
-    expect(all.some(dep => dep === 'remote.session' || dep === 'remote.agentTeams')).toBe(false)
+    expect(all).toContain('remote.session')
+    expect(injected.some(deps => deps.includes('remote.agentTeams'))).toBe(true)
+    expect(all.some(dep => dep === 'remote:session' || dep === 'remote:agentTeams')).toBe(false)
     // The agent-team face must stay on its own deferred inject, not the seat's.
     const seat = injected.find(deps => deps.includes('modelDirectories'))
-    expect(seat).toContain('remote:session')
-    expect(seat).not.toContain('remote:agentTeams')
+    expect(seat).toContain('remote.session')
+    expect(seat).not.toContain('remote.agentTeams')
   })
 
   it('hands the panel a team face that forwards to remote.agentTeams', async () => {
