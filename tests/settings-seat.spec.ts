@@ -462,6 +462,13 @@ describe('agent-team write face (footer row wiring)', () => {
     expect(seat).not.toContain('remote.agentTeams')
   })
 
+  it('declares remote.subagents on the seat inject so the resolver subagent branch can read through it', () => {
+    const { injected } = seatInjects({})
+    const seat = injected.find(deps => deps.includes('modelDirectories'))
+    expect(seat).toContain('remote.subagents')
+    expect(seat).not.toContain('remote:subagents')
+  })
+
   it('hands the panel a team face that forwards to remote.agentTeams', async () => {
     const calls: Array<[string, boolean]> = []
     const { face } = seatInjects({

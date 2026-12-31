@@ -213,8 +213,9 @@ export function apply(ctx: ClientContext): void {
   // leaving the shipped selector untouched.
   //
   // The inject must ALSO declare the resolver's own dependency set
-  // (`sessions`, `remote`, `remote.session` — ui-model-selection's
-  // `ModelDirectoryResolver.static inject`): a cordis Service resolves
+  // (`sessions`, `remote`, `remote.session`, `remote.subagents` — ui-model-selection's
+  // `ModelDirectoryResolver.static inject`; the subagent branch of `directoryFor()`
+  // reads `remote.subagents` through the accessing context): a cordis Service resolves
   // `this.ctx` through the ACCESSING context (the traceable proxy rebinds
   // `ctx` to the reader), and `directoryFor()` reads `this.ctx.sessions` —
   // with only `modelDirectories` declared that read came back undefined and
@@ -363,7 +364,7 @@ export function apply(ctx: ClientContext): void {
         sessions: SessionsFace | undefined
       }) => void,
     ) => void
-  }).inject(['modelDirectories', 'sessions', 'remote', 'remote.session'], (scope) => {
+  }).inject(['modelDirectories', 'sessions', 'remote', 'remote.session', 'remote.subagents'], (scope) => {
     const directories = scope.modelDirectories
     if (directories === undefined) return
     seatDirectories = directories
@@ -391,7 +392,7 @@ export function apply(ctx: ClientContext): void {
   /**
    * The agent-team write face, captured on its OWN deferred inject.
    *
-   * It must NOT ride the seat's `['modelDirectories','sessions','remote','remote.session']`
+   * It must NOT ride the seat's `['modelDirectories','sessions','remote','remote.session','remote.subagents']`
    * dependency set: a missing `remote.agentTeams` would then keep the whole
    * seat unregistered (the 4.4.1 failure mode), and the model takeover would
    * silently disappear on hosts without the agent-team row. A separate inject
