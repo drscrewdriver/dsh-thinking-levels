@@ -51,6 +51,22 @@ describe('planCompactionPolicies', () => {
     expect(r.ops[0].path[1]).toBe('1')
   })
 
+  it('lets the host global threshold apply when only retainRatio is edited for a new model', () => {
+    const r = planCompactionPolicies(models, existing, { 'openrouter/deepseek-v4-pro': { retainRatio: 0.12 } }, {})
+    expect(r.errors).toEqual([])
+    expect(r.ops.map(op => op.path[2])).toEqual(['provider', 'model', 'retainRatio'])
+    expect(r.ops.find(op => op.path[2] === 'retainRatio')?.value).toBe(0.12)
+  })
+
+  it('defers the threshold comparison to the host when the host default is unknown', () => {
+    const unknown = planCompactionPolicies(models, existing, { 'openrouter/deepseek-v4-pro': { retainRatio: 0.95 } }, {})
+    expect(unknown.errors).toEqual([])
+    expect(unknown.ops).toHaveLength(3)
+    const known = planCompactionPolicies(models, existing, { 'openrouter/deepseek-v4-pro': { retainRatio: 0.95 } }, { thresholdRatio: 0.9 })
+    expect(known.ops).toEqual([])
+    expect(known.errors.join(' ')).toContain('retainRatio must be below thresholdRatio')
+  })
+
   it('returns unavailable when the host has no modelPolicies key', () => {
     expect(planCompactionPolicies(models, undefined, { 'openrouter/grok-4.6': { thresholdRatio: 0.6 } }, defaults)).toEqual({ unavailable: true, errors: [], ops: [] })
   })
@@ -71,12 +87,16 @@ describe('modelPoliciesOf', () => {
 })
 
 describe('globalRatios', () => {
-  it('falls back to the DSH 0.4.0 host defaults 0.9 / 0.16 when the snapshot omits them', () => {
-    expect(globalRatios(undefined)).toEqual({ thresholdRatio: 0.9, retainRatio: 0.16 })
-    expect(globalRatios({ user: {} })).toEqual({ thresholdRatio: 0.9, retainRatio: 0.16 })
+  it('leaves omitted host defaults unknown instead of baking in 0.9', () => {
+    expect(globalRatios(undefined)).toEqual({})
+    expect(globalRatios({ user: {} })).toEqual({})
   })
 
   it('prefers live snapshot values over the fallback', () => {
     expect(globalRatios({ value: { thresholdRatio: 0.72, retainRatio: 0.2 } })).toEqual({ thresholdRatio: 0.72, retainRatio: 0.2 })
+  })
+
+  it('keeps only the fields the snapshot actually exposes', () => {
+    expect(globalRatios({ value: { thresholdRatio: 0.8 } })).toEqual({ thresholdRatio: 0.8 })
   })
 })

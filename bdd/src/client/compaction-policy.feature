@@ -5,7 +5,7 @@
 # @bdd-anchor: modelPoliciesOf
 # @bdd-anchor: globalRatios
 # @bdd-anchor: planCompactionPolicies
-# @bdd-hash: 20a4c1ec0074
+# @bdd-hash: 4fc0d9741d18
 
 Feature: client/compaction-policy
   作为本仓维护者

@@ -1,6 +1,6 @@
 # @bdd-source: src/client/compaction-policy-ui.tsx
 # @bdd-anchor: CompactionPolicySection
-# @bdd-hash: 34457cc03b61
+# @bdd-hash: 05e0b22c4a46
 
 Feature: client/compaction-policy-ui
   作为本仓维护者

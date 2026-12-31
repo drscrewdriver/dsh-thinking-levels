@@ -49,17 +49,17 @@ export function modelPoliciesOf(snapshot: { user?: unknown; value?: unknown } | 
 }
 
 /**
- * The host defaults, read defensively. DSH 0.4.0-rc.1 moved
- * `compaction-basic` to thresholdRatio 0.9 (retainRatio stays 0.16); older
- * hosts defaulted to 0.8. The snapshot's live values win whenever present, so
- * this fallback only applies when the host omits them — it follows the 0.4.0
- * host default.
+ * The host's *known* global defaults. A missing field means the snapshot did
+ * not expose it — never guess a host default here: `thresholdRatio` is 0.8 on
+ * DSH 0.3.x and 0.9 on 0.4.x. The planner omits unknown fields instead, so the
+ * host's own global ratio applies to policies the user did not set explicitly.
  */
-export function globalRatios(snapshot: { user?: unknown; value?: unknown } | undefined): { thresholdRatio: number; retainRatio: number } {
+export function globalRatios(snapshot: { user?: unknown; value?: unknown } | undefined): { thresholdRatio?: number; retainRatio?: number } {
   const user = (snapshot?.user ?? snapshot?.value) as Record<string, unknown> | undefined
-  const thr = typeof user?.thresholdRatio === 'number' ? user.thresholdRatio : 0.9
-  const ret = typeof user?.retainRatio === 'number' ? user.retainRatio : 0.16
-  return { thresholdRatio: thr, retainRatio: ret }
+  const out: { thresholdRatio?: number; retainRatio?: number } = {}
+  if (typeof user?.thresholdRatio === 'number') out.thresholdRatio = user.thresholdRatio
+  if (typeof user?.retainRatio === 'number') out.retainRatio = user.retainRatio
+  return out
 }
 
 /**
@@ -71,7 +71,7 @@ export function planCompactionPolicies(
   models: readonly ModelKey[],
   current: ExistingPolicy[] | undefined,
   drafts: Record<string, CompactionDraft>,
-  defaults: { thresholdRatio: number; retainRatio: number },
+  defaults: { thresholdRatio?: number; retainRatio?: number },
 ): CompactionPolicyResult {
   // A host whose compaction config predates `modelPolicies` offers no surface.
   if (current === undefined) {
@@ -91,7 +91,9 @@ export function planCompactionPolicies(
     }
     const idx = base.findIndex(entry => entry.provider === provider && entry.model === model)
 
-    // Effective post-draft ratios (draft wins over existing over host default).
+    // Effective post-draft ratios, only where known. A host default the
+    // snapshot did not expose stays undefined (the host may be 0.3.x = 0.8 or
+    // 0.4.x = 0.9); unknown pairs are left for the host's own validator.
     const existing = idx >= 0 ? base[idx] : undefined
     const nextThreshold = draft.thresholdRatio ?? existing?.thresholdRatio ?? defaults.thresholdRatio
     const nextRetain = draft.retainRatio ?? existing?.retainRatio ?? defaults.retainRatio
@@ -104,7 +106,7 @@ export function planCompactionPolicies(
       errors.push(`${key}: retainRatio must be between 0 and 1`)
       continue
     }
-    if (!(nextRetain < nextThreshold)) {
+    if (nextRetain !== undefined && nextThreshold !== undefined && !(nextRetain < nextThreshold)) {
       errors.push(`${key}: retainRatio must be below thresholdRatio`)
       continue
     }
@@ -123,9 +125,18 @@ export function planCompactionPolicies(
       const appendIndex = base.length
       ops.push({ path: ['modelPolicies', String(appendIndex), 'provider'], op: 'set', value: provider })
       ops.push({ path: ['modelPolicies', String(appendIndex), 'model'], op: 'set', value: model })
-      ops.push({ path: ['modelPolicies', String(appendIndex), 'thresholdRatio'], op: 'set', value: nextThreshold })
-      ops.push({ path: ['modelPolicies', String(appendIndex), 'retainRatio'], op: 'set', value: nextRetain })
-      base.push({ provider, model, thresholdRatio: nextThreshold, retainRatio: nextRetain })
+      // Only write fields the user actually set. Omitted fields inherit the
+      // host's global ratio, which is correct on both 0.3.x and 0.4.x.
+      const entry: ExistingPolicy = { provider, model }
+      if (draft.thresholdRatio !== undefined) {
+        ops.push({ path: ['modelPolicies', String(appendIndex), 'thresholdRatio'], op: 'set', value: draft.thresholdRatio })
+        entry.thresholdRatio = draft.thresholdRatio
+      }
+      if (draft.retainRatio !== undefined) {
+        ops.push({ path: ['modelPolicies', String(appendIndex), 'retainRatio'], op: 'set', value: draft.retainRatio })
+        entry.retainRatio = draft.retainRatio
+      }
+      base.push(entry)
     }
   }
   return { errors, ops }

@@ -138,7 +138,7 @@ export function CompactionPolicySection(props: {
   return (
     <section style={sectionStyle} aria-label={t('comp.title')}>
       <h4 style={titleStyle}>{t('comp.title')}</h4>
-      <p style={hintStyle}>{t('comp.note').replace('%t', String(defaults.thresholdRatio)).replace('%r', String(defaults.retainRatio))}</p>
+      <p style={hintStyle}>{t('comp.note').replace('%t', defaults.thresholdRatio === undefined ? '—' : String(defaults.thresholdRatio)).replace('%r', defaults.retainRatio === undefined ? '—' : String(defaults.retainRatio))}</p>
       <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', maxHeight: '200px', overflowY: 'auto', border: '1px solid var(--dsw-alias-border-l1)', borderRadius: '6px', padding: '4px 8px' }}>
         {models.map(({ provider, model }) => {
           const key = `${provider}/${model}`
@@ -149,8 +149,8 @@ export function CompactionPolicySection(props: {
           return (
             <div key={key} style={rowStyle}>
               <span style={{ flex: '1 1 auto', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{key}</span>
-              <input type="number" step="0.01" min="0" max="1" value={thr} disabled={readonly || busy} aria-label={t('comp.threshold')} placeholder={t('comp.threshold')} style={inputStyle} onChange={e => { setDraft(key, 'thresholdRatio', e.currentTarget.value) }} />
-              <input type="number" step="0.01" min="0" max="1" value={ret} disabled={readonly || busy} aria-label={t('comp.retain')} placeholder={t('comp.retain')} style={inputStyle} onChange={e => { setDraft(key, 'retainRatio', e.currentTarget.value) }} />
+              <input type="number" step="0.01" min="0" max="1" value={thr ?? ''} disabled={readonly || busy} aria-label={t('comp.threshold')} placeholder={t('comp.threshold')} style={inputStyle} onChange={e => { setDraft(key, 'thresholdRatio', e.currentTarget.value) }} />
+              <input type="number" step="0.01" min="0" max="1" value={ret ?? ''} disabled={readonly || busy} aria-label={t('comp.retain')} placeholder={t('comp.retain')} style={inputStyle} onChange={e => { setDraft(key, 'retainRatio', e.currentTarget.value) }} />
             </div>
           )
         })}
