@@ -40,11 +40,11 @@
 
 > **▼ DSH version support**
 >
-> This release declares its DSH hosts as **one bounded range** — `>=0.1.0-rc.8 <0.3.0-0` — written identically at every write point (`engines.dsh` in `package.json`, `dsh.plugin.json`, and every `@deepseek-ai/dsh-*` peer). The upper bound carries the `-0` suffix on purpose: under `includePrerelease` a bare `<0.3.0` would still admit `0.3.0-rc.*`, i.e. silently claim the next, unverified host line. Any 0.2.x rc inside the window installs without a plugin republish.
+> This release declares its DSH hosts as **one bounded range** — `>=0.1.0-rc.8 <0.5.0-0` — written identically at every write point (`engines.dsh` in `package.json`, `dsh.plugin.json`, and every `@deepseek-ai/dsh-*` peer). The upper bound carries the `-0` suffix on purpose: under `includePrerelease` a bare `<0.5.0` would still admit `0.5.0-rc.*`, i.e. silently claim the next, unverified host line. This release targets the 0.3.0-rc.4 to 0.4.1-alpha.1 range; since 4.17.28 the associated service keys use dotted spelling (Cordis normalizes dots to colons on 0.4.x), so one build covers both the 0.3.x and 0.4.x prerelease hosts.
 >
 > | DSH version | Status | Notes |
 > | --- | --- | --- |
-> | ≥ 0.2.0-rc.1 | ✅ Supported | This release (4.0.x): same declarative settings surface (`.volatile()` schema fields rendered by the host; cross-plugin reads/writes through the `configForms` service), with the peer gate retargeted to the 0.2.0-rc segment |
+> | ≥ 0.2.0-rc.1 to < 0.5.0-0 | ✅ Supported | This release (4.17.28): declarative settings surface (`.volatile()` schema fields rendered by the host; cross-plugin reads/writes through the `configForms` service), with dotted associate-service keys covering DSH 0.3.x and 0.4.x |
 > | ≥ 0.1.7-rc.1 to < 0.2.0 | ✅ Supported | Use the 3.x line (3.4.3, npm dist-tag `dsh-0.1.7`): declarative settings — the host renders the Plugins form from the plugin's `.volatile()` schema fields; cross-plugin reads/writes go through the `configForms` service |
 > | < 0.1.7-rc.1 | ⚠️ Not supported | DSH 0.1.7 removed the imperative settings registration and the per-plugin card seat the earlier lines (3.0.x and below) relied on — stay on plugin 3.0.2 for 0.1.2–0.1.6 hosts. |
 >
