@@ -1,5 +1,16 @@
 # Changelog
 
+## 4.17.28 (2026-12-31)
+
+**跨版本适配修复：DSH 0.3.0-rc.4 ↔ 0.4.1-alpha.1（单构建）**
+
+- fix(remote): 恢复点号关联服务键 `remote.session` / `remote.agentTeams`（4.17.27 的冒号写法在 0.3.0-rc.4 上永不触发延迟注入，`ModelPanel` 从未注册、模型界面接管开关失效）；0.4.x 的 Cordis 会把点号归一化为冒号（对照 `@deepseek-ai/cordis@4.3.1-alpha.1` 的 `normalizeServiceName`），同一份代码两端可用。
+- fix(remote): seat 延迟注入补 `remote.subagents`，与 ui-model-selection 的 `directoryFor()` 可续跑子代理模型切换路径对齐。
+- fix(compaction): `globalRatios` 不再把未暴露的宿主阈值硬编码为 0.9；新建 `modelPolicies` 项只写用户显式填写的字段，缺省继承宿主全局阈值（0.3.x 为 0.8 / 0.4.x 为 0.9），未知组合交由宿主校验。
+- chore(compat): 7 个 `@deepseek-ai/dsh-*` peer 枚举补齐 0.3.0-rc.3/4/5、0.4.0-rc.2、0.4.1-alpha.1，并补兼容矩阵单测；pnpm-lock 同步。
+- docs: README 兼容区间改为 `>=0.1.0-rc.8 <0.5.0-0`。
+- 静态验证：typecheck 0、lint 0、vitest 45 files 735 tests 全过、bdd:check 63/63、test:shadow 63、build 0。
+
 ## 4.17.27 (2026-12-27)
 
 **正式版**：与 `4.17.27-rc.1` 同构建转正（代码一致，经 rc 通道验证）。
